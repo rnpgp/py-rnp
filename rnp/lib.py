@@ -90,6 +90,18 @@ def _errcheck(rc, fn, _args):
     raise RnpException("%s failed" % (fn.__name__), rc)
 
 
+def _define_optional(lib, name, args):
+    # librnp exports some functions only from builds with the crypto refresh
+    # (ENABLE_CRYPTO_REFRESH) or post-quantum cryptography (ENABLE_PQC) enabled.
+    # Their presence is recorded as a feature so that callers can check for it.
+    func = getattr(lib, name, None)
+    lib.features["have-" + name.replace("_", "-")] = func is not None
+    if func is not None:
+        func.argtypes = args
+        func.restype = c_uint32
+        func.errcheck = _errcheck
+
+
 def _setup(lib):
     def define(func, args):
         func.argtypes = args
@@ -129,6 +141,15 @@ def _setup(lib):
         > lib.rnp_version_for(0, 15, 2)
         or lib.rnp_version_commit_timestamp() > 1629965914,
     }
+
+    # RFC 9580 version 6 and post-quantum switches. librnp declares these in
+    # rnp.h only when the consumer defines RNP_EXPERIMENTAL_CRYPTO_REFRESH or
+    # RNP_EXPERIMENTAL_PQC, and exports them only when the library itself was
+    # built with the corresponding CMake option.
+    _define_optional(lib, "rnp_op_generate_set_v6_key", [c_void_p])
+    _define_optional(lib, "rnp_op_encrypt_enable_pkesk_v6", [c_void_p])
+    _define_optional(lib, "rnp_op_encrypt_enable_skesk_v6", [c_void_p])
+    _define_optional(lib, "rnp_op_encrypt_prefer_pqc_enc_subkey", [c_void_p])
 
     lib.rnp_buffer_destroy.argtypes = [c_void_p]
     lib.rnp_buffer_destroy.restype = None

@@ -1,6 +1,6 @@
 from ctypes import c_void_p, byref
 
-from ..lib import _lib
+from ..lib import _lib, RnpException
 from ..key import Key
 
 
@@ -20,6 +20,7 @@ class Generate:
         self._uid = None
         self._lifetime = None
         self._preferences = None
+        self._v6 = False
 
     def __del__(self):
         _lib.rnp_op_generate_destroy(self._obj)
@@ -175,6 +176,23 @@ class Generate:
             _lib.rnp_op_generate_set_pref_keyserver(
                 self.obj(), value.get("key_server").encode("utf-8")
             )
+
+    @property
+    def v6(self):
+        """Whether the generated key or subkey is a version 6 key (RFC 9580).
+
+        Requires a librnp build with the crypto refresh enabled. Version 4 is
+        the default. The post-quantum composite algorithms other than
+        ML-KEM-768+X25519 are defined for version 6 keys only."""
+        return self._v6
+
+    @v6.setter
+    def v6(self, value):
+        if value and not _lib.features.get("have-rnp-op-generate-set-v6-key"):
+            raise RnpException("Not supported in this version of librnp")
+        if value:
+            _lib.rnp_op_generate_set_v6_key(self.obj())
+        self._v6 = bool(value)
 
     def finish(self):
         _lib.rnp_op_generate_execute(self.obj())

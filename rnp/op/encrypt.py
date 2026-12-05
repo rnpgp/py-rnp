@@ -1,6 +1,6 @@
 from ctypes import c_void_p, byref
 
-from ..lib import _lib, _encode, _inp
+from ..lib import _lib, _encode, _inp, RnpException
 from ..key import Key
 
 
@@ -17,6 +17,9 @@ class Encrypt:
         self._lifetime = None
         self._file_mtime = None
         self._filename = None
+        self._pkesk_v6 = False
+        self._skesk_v6 = False
+        self._prefer_pqc = False
         self._io = io
 
     def __del__(self):
@@ -126,6 +129,64 @@ class Encrypt:
     def filename(self, name):
         self._filename = name
         _lib.rnp_op_encrypt_set_file_name(self._obj, _encode(name))
+
+    def _check_switch(self, value, feature, setter):
+        value = bool(value)
+        if value and not _lib.features.get(feature):
+            raise RnpException("Not supported in this version of librnp")
+        if value:
+            setter(self._obj)
+        return value
+
+    @property
+    def pkesk_v6(self):
+        """Whether to create version 6 Public-Key Encrypted Session Key packets.
+
+        This results in a version 2 SEIPD packet, as RFC 9580 specifies, where
+        the recipients allow it. Requires a librnp build with the crypto
+        refresh enabled. Off by default."""
+        return self._pkesk_v6
+
+    @pkesk_v6.setter
+    def pkesk_v6(self, value):
+        self._pkesk_v6 = self._check_switch(
+            value,
+            "have-rnp-op-encrypt-enable-pkesk-v6",
+            _lib.rnp_op_encrypt_enable_pkesk_v6,
+        )
+
+    @property
+    def skesk_v6(self):
+        """Whether to create version 6 Symmetric-Key Encrypted Session Key packets.
+
+        This results in a version 2 SEIPD packet where an AEAD algorithm is
+        chosen. Requires a librnp build with the crypto refresh enabled. Off
+        by default."""
+        return self._skesk_v6
+
+    @skesk_v6.setter
+    def skesk_v6(self, value):
+        self._skesk_v6 = self._check_switch(
+            value,
+            "have-rnp-op-encrypt-enable-skesk-v6",
+            _lib.rnp_op_encrypt_enable_skesk_v6,
+        )
+
+    @property
+    def prefer_pqc(self):
+        """Whether to prefer post-quantum encryption subkeys over classical ones.
+
+        Requires a librnp build with post-quantum cryptography enabled. Off by
+        default."""
+        return self._prefer_pqc
+
+    @prefer_pqc.setter
+    def prefer_pqc(self, value):
+        self._prefer_pqc = self._check_switch(
+            value,
+            "have-rnp-op-encrypt-prefer-pqc-enc-subkey",
+            _lib.rnp_op_encrypt_prefer_pqc_enc_subkey,
+        )
 
     def add_recipient(self, recipient):
         assert isinstance(recipient, Key)
