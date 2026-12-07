@@ -1,6 +1,6 @@
 from ctypes import c_void_p, c_size_t, c_uint32, c_bool, c_char, c_char_p, byref
 
-from ..lib import _lib, _inp
+from ..lib import _lib, _inp, RnpException
 from ..output import Output
 from ..key import Key
 from ..signature import Signature
@@ -49,6 +49,7 @@ class Verify:
         self._obj = obj
         self._flags = None
         self._io = io
+        self._output_limit = None
 
     def __del__(self):
         _lib.rnp_op_verify_destroy(self._obj)
@@ -89,6 +90,22 @@ class Verify:
 
     def finish(self):
         _lib.rnp_op_verify_execute(self._obj)
+
+    @property
+    def output_limit(self):
+        """Maximum number of decompressed bytes allowed during verification.
+
+        The limit is summed across all compression layers and bounds the
+        work a decompression bomb can force. The default is 16 GiB, pass 0
+        to disable the limit. Requires librnp 0.19.0 or newer."""
+        return self._output_limit
+
+    @output_limit.setter
+    def output_limit(self, limit):
+        if not _lib.features.get("have-rnp-op-verify-set-output-limit"):
+            raise RnpException("Not supported in this version of librnp")
+        _lib.rnp_op_verify_set_output_limit(self._obj, limit)
+        self._output_limit = limit
 
     def file_mtime(self):
         mtime = c_uint32()

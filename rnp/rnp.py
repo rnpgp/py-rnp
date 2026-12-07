@@ -25,12 +25,15 @@ from .lib import (
     _obj,
     _encode,
     _inp,
+    RnpException,
     PASS_PROVIDER,
     KEY_PROVIDER,
     RNP_LOAD_SAVE_PUBLIC_KEYS,
     RNP_LOAD_SAVE_SECRET_KEYS,
     RNP_LOAD_SAVE_PERMISSIVE,
     RNP_LOAD_SAVE_SINGLE,
+    BackupArchiveParams,
+    EntropyEncodingParams,
 )
 from .output import Output
 from .key import Key
@@ -529,6 +532,143 @@ class Rnp:
             if password.value:
                 _lib.rnp_buffer_clear(password, len(password.value))
             _lib.rnp_buffer_destroy(password)
+
+    def backup_archive_create(
+        self,
+        keys,
+        signing_key,
+        encryption_key,
+        outp=None,
+        hashalg=None,
+        cipher=None,
+        aead=None,
+    ):
+        """Create a signed and encrypted backup archive of secret keys.
+
+        The archive is a standard OpenPGP message: the secret keys are
+        concatenated, signed with signing_key and encrypted to
+        encryption_key. It can be restored with backup_archive_load().
+
+        Requires librnp 0.19.0 or newer."""
+        if not _lib.features.get("have-rnp-backup-archive-create"):
+            raise RnpException("Not supported in this version of librnp")
+        keys = [keys] if isinstance(keys, Key) else list(keys)
+        handles = (c_void_p * len(keys))(*(key.obj() for key in keys))
+        params = None
+        if hashalg is not None or cipher is not None or aead is not None:
+            params = BackupArchiveParams(
+                _encode(hashalg), _encode(cipher), _encode(aead)
+            )
+        with Output.default(outp) as outp:
+            _lib.rnp_backup_archive_create(
+                self._obj,
+                handles,
+                len(keys),
+                signing_key.obj(),
+                encryption_key.obj(),
+                byref(params) if params is not None else None,
+                outp.obj(),
+            )
+            return outp.default_output()
+
+    def backup_archive_load(self, inp, decryption_key, signing_key_public):
+        """Load a backup archive created by backup_archive_create().
+
+        Decrypts the archive with decryption_key, verifies the signature
+        against signing_key_public and imports the recovered secret keys
+        into this keyring. Requires librnp 0.19.0 or newer."""
+        if not _lib.features.get("have-rnp-backup-archive-load"):
+            raise RnpException("Not supported in this version of librnp")
+        inp = _inp(inp)
+        _lib.rnp_backup_archive_load(
+            self._obj, inp.obj(), decryption_key.obj(), signing_key_public.obj()
+        )
+
+    def entropy_encode_human_readable(
+        self,
+        alphabet=None,
+        entropy_bits=0,
+        group_size=0,
+        disable_group_ids=False,
+        disable_checksum=False,
+        checksum_bits=0,
+        checksum_id=None,
+        separator=None,
+    ):
+        """Generate entropy and return it as (structured_form, flat_form).
+
+        The flat form is suitable as a passphrase, the structured form is
+        suitable for display to a human. Parameters of 0, False and None
+        select the defaults of librnp. Requires librnp 0.19.0 or newer."""
+        if not _lib.features.get("have-rnp-entropy-encode-human-readable"):
+            raise RnpException("Not supported in this version of librnp")
+        params = EntropyEncodingParams(
+            _encode(alphabet),
+            entropy_bits,
+            group_size,
+            disable_group_ids,
+            disable_checksum,
+            checksum_bits,
+            checksum_id.encode("ascii") if checksum_id else b"\0",
+            _encode(separator),
+        )
+        structured = c_char_p()
+        flat = c_char_p()
+        try:
+            _lib.rnp_entropy_encode_human_readable(
+                self._obj, byref(params), byref(structured), byref(flat)
+            )
+            # pylint: disable=E1101
+            return (
+                structured.value.decode("utf-8") if structured.value else None,
+                flat.value.decode("utf-8") if flat.value else None,
+            )
+        finally:
+            _lib.rnp_buffer_destroy(structured)
+            _lib.rnp_buffer_destroy(flat)
+
+    @staticmethod
+    def _entropy_params(kwargs):
+        return EntropyEncodingParams(
+            _encode(kwargs.get("alphabet")),
+            kwargs.get("entropy_bits", 0),
+            kwargs.get("group_size", 0),
+            kwargs.get("disable_group_ids", False),
+            kwargs.get("disable_checksum", False),
+            kwargs.get("checksum_bits", 0),
+            kwargs.get("checksum_id", "").encode("ascii")[:1] or b"\0",
+            _encode(kwargs.get("separator")),
+        )
+
+    def entropy_decode_human_readable(self, structured, **params):
+        """Decode a structured human-readable entropy string.
+
+        Validates the checksum and returns the flat passphrase form.
+        Requires librnp 0.19.0 or newer."""
+        if not _lib.features.get("have-rnp-entropy-decode-human-readable"):
+            raise RnpException("Not supported in this version of librnp")
+        encparams = Rnp._entropy_params(params)
+        flat = c_char_p()
+        try:
+            _lib.rnp_entropy_decode_human_readable(
+                _encode(structured), byref(encparams), byref(flat)
+            )
+            # pylint: disable=E1101
+            return flat.value.decode("utf-8") if flat.value else None
+        finally:
+            _lib.rnp_buffer_destroy(flat)
+
+    def entropy_encoding_validate(self, structured, **params):
+        """Validate the checksum of a structured human-readable entropy string.
+
+        Returns True when the encoding is valid, raises RnpException when
+        the checksum does not match or the input is malformed. Requires
+        librnp 0.19.0 or newer."""
+        if not _lib.features.get("have-rnp-entropy-encoding-validate"):
+            raise RnpException("Not supported in this version of librnp")
+        encparams = Rnp._entropy_params(params)
+        _lib.rnp_entropy_encoding_validate(_encode(structured), byref(encparams))
+        return True
 
     def set_password_provider(self, provider):
         if provider is None:
