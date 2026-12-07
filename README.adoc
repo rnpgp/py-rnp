@@ -15,3 +15,70 @@ https://nvd.nist.gov/vuln/detail/CVE-2025-13470[CVE-2025-13470], which
 caused PKESK session keys to be generated without cryptographically random
 values. Earlier releases are unsupported (0.17.x also misbehaves in the
 key-lifetime API).
+
+== Post-quantum cryptography
+
+librnp 0.19.0 supports the post-quantum composite algorithms of
+https://datatracker.ietf.org/doc/rfc9980/[RFC 9980] and of the
+https://datatracker.ietf.org/doc/draft-ietf-openpgp-nist-bp-comp/[Internet-Draft draft-ietf-openpgp-nist-bp-comp].
+RFC 9980 assigns the public key algorithm code points 30 to 36 only:
+`ML-KEM-768+X25519`, `ML-KEM-1024+X448`, `ML-DSA-65+ED25519`,
+`ML-DSA-87+ED448` and the three SLH-DSA algorithms. The code points 37 to 44
+belong to the Internet-Draft and are not part of RFC 9980:
+`ML-KEM-768+ECDH-P384`, `ML-KEM-1024+ECDH-P521`, `ML-KEM-768+ECDH-BP384`,
+`ML-KEM-1024+ECDH-BP512`, `ML-DSA-65+ECDSA-P384`, `ML-DSA-87+ECDSA-P521`,
+`ML-DSA-65+ECDSA-BP384` and `ML-DSA-87+ECDSA-BP512`.
+`ML-KEM-768+X25519`, `ML-KEM-1024+X448` and the ML-KEM ECDH combinations are
+used for encryption, `ML-DSA-65+ED25519`, `ML-DSA-87+ED448`, the ML-DSA ECDSA
+combinations, `SLH-DSA-SHAKE-128f`, `SLH-DSA-SHAKE-128s` and
+`SLH-DSA-SHAKE-256s` for signatures. `rnp.features("public key algorithm")`
+returns the algorithms that the loaded library supports.
+
+This needs a librnp build with `-DENABLE_PQC=On` and
+`-DENABLE_CRYPTO_REFRESH=On` on a backend that provides them: Botan 3.10 or
+newer, or OpenSSL 3.5 or newer. On Botan, 3.14.1 is the recommended version.
+
+librnp 0.18.x wrote the composite algorithms with the provisional code points
+105 to 119, which librnp 0.19.0 does not read: such keys are skipped with a
+message and have to be generated again. Version 6 signatures over documents
+made by librnp 0.18.x also fail verification in librnp 0.19.0.
+
+[source,python]
+----
+import rnp
+
+rpgp = rnp.Rnp()
+
+# Generate a version 6 key, as the composites other than ML-KEM-768+X25519
+# require. Without `v6` the key is a version 4 key.
+op = rnp.Generate.start(rpgp, "ML-DSA-65+ED25519")
+op.uid = "alice@example.com"
+op.v6 = True
+key = op.finish()
+op = rnp.Generate.start_subkey(rpgp, key, "ML-KEM-768+X25519")
+op.v6 = True
+op.finish()
+key = rpgp.find_key_by_fingerprint(key.fingerprint())
+
+signature = rpgp.sign_detached(key, rnp.Input.from_bytes(b"data"))
+rpgp.verify_detached(rnp.Input.from_bytes(b"data"), rnp.Input.from_bytes(signature))
+
+encrypted = rpgp.encrypt(rnp.Input.from_bytes(b"data"), key)
+assert rpgp.decrypt(rnp.Input.from_bytes(encrypted)) == b"data"
+----
+
+== Other librnp 0.19.0 additions
+
+* The AEAD algorithm `GCM` (code point 3) is available through the `aead`
+  option of `Encrypt` and of the `encrypt()`/`symmetric_encrypt()` methods.
+* `Rnp.backup_archive_create()` writes a signed and encrypted archive of
+  secret keys, and `Rnp.backup_archive_load()` restores one into a keyring.
+* `Rnp.entropy_encode_human_readable()`,
+  `Rnp.entropy_decode_human_readable()` and
+  `Rnp.entropy_encoding_validate()` implement the human-readable entropy
+  encoding of librnp 0.19.0, which is suitable for passphrases that a human
+  can transcribe.
+* `Verify.output_limit` bounds the decompressed data of a verification
+  operation, protecting against decompression bombs. The default is 16 GiB,
+  `0` disables the limit.
+

@@ -103,6 +103,10 @@ def test_generate_type_rsa_withsub(rpgp):
     assert subkey.bits() == 1024
 
 
+@pytest.mark.skipif(
+    not rnp.supports("elliptic curve", "brainpoolP256r1"),
+    reason="the crypto backend does not support brainpoolP256r1",
+)
 def test_generate_type_ecdsa_sm2(rpgp):
     key = rpgp.generate(
         "test-ecdsa-sm2", None, "ECDSA", 0, "brainpoolP256r1", "SM2", 0, None

@@ -6,6 +6,7 @@ from ctypes import (
     CDLL,
     CFUNCTYPE,
     POINTER,
+    Structure,
     c_uint8,
     c_uint32,
     c_uint64,
@@ -124,6 +125,36 @@ RNP_ERROR_KEY_NOT_FOUND = 0x12000005
 RNP_ERROR_NO_SUITABLE_KEY = 0x12000006
 
 
+class EntropyEncodingParams(Structure):
+    """Parameters of the human-readable entropy encoding of librnp 0.19.0.
+
+    Matches rnp_entropy_encoding_params_t of rnp.h. Zero values select the
+    library defaults, and NULL strings do so as well."""
+
+    _fields_ = [
+        ("alphabet", c_char_p),
+        ("entropy_bits", c_size_t),
+        ("group_size", c_size_t),
+        ("disable_group_ids", c_bool),
+        ("disable_checksum", c_bool),
+        ("checksum_bits", c_size_t),
+        ("checksum_id", c_char),
+        ("separator", c_char_p),
+    ]
+
+
+class BackupArchiveParams(Structure):
+    """Optional parameters of a backup archive.
+
+    Matches rnp_backup_archive_params_t of rnp.h."""
+
+    _fields_ = [
+        ("hash", c_char_p),
+        ("cipher", c_char_p),
+        ("aead", c_char_p),
+    ]
+
+
 def _load_lib():
     # LIBRNP_PATH may point to the exact library file to load.
     path = os.environ.get("LIBRNP_PATH") or util.find_library("rnp")
@@ -140,6 +171,18 @@ def _errcheck(rc, fn, _args):
     if rc == 0:
         return rc
     raise RnpException("%s failed" % (fn.__name__), rc)
+
+
+def _define_optional(lib, name, args):
+    # librnp exports some functions only from builds with the crypto refresh
+    # (ENABLE_CRYPTO_REFRESH) or post-quantum cryptography (ENABLE_PQC) enabled.
+    # Their presence is recorded as a feature so that callers can check for it.
+    func = getattr(lib, name, None)
+    lib.features["have-" + name.replace("_", "-")] = func is not None
+    if func is not None:
+        func.argtypes = args
+        func.restype = c_uint32
+        func.errcheck = _errcheck
 
 
 def _setup(lib):
@@ -181,6 +224,53 @@ def _setup(lib):
         > lib.rnp_version_for(0, 15, 2)
         or lib.rnp_version_commit_timestamp() > 1629965914,
     }
+
+    # RFC 9580 version 6 and post-quantum switches. librnp declares these in
+    # rnp.h only when the consumer defines RNP_EXPERIMENTAL_CRYPTO_REFRESH or
+    # RNP_EXPERIMENTAL_PQC, and exports them only when the library itself was
+    # built with the corresponding CMake option.
+    _define_optional(lib, "rnp_op_generate_set_v6_key", [c_void_p])
+    _define_optional(lib, "rnp_op_encrypt_enable_pkesk_v6", [c_void_p])
+    _define_optional(lib, "rnp_op_encrypt_enable_skesk_v6", [c_void_p])
+    _define_optional(lib, "rnp_op_encrypt_prefer_pqc_enc_subkey", [c_void_p])
+
+    # librnp 0.19.0 adds a decompression limit for verification, human-readable
+    # entropy encoding and signed-and-encrypted backup archives. They are
+    # optional so that the binding keeps working with librnp 0.18.1.
+    _define_optional(lib, "rnp_op_verify_set_output_limit", [c_void_p, c_uint64])
+    _define_optional(
+        lib,
+        "rnp_backup_archive_create",
+        [
+            c_void_p,
+            POINTER(c_void_p),
+            c_size_t,
+            c_void_p,
+            c_void_p,
+            c_void_p,
+            c_void_p,
+        ],
+    )
+    _define_optional(
+        lib,
+        "rnp_backup_archive_load",
+        [c_void_p, c_void_p, c_void_p, c_void_p],
+    )
+    _define_optional(
+        lib,
+        "rnp_entropy_encode_human_readable",
+        [c_void_p, c_void_p, POINTER(c_char_p), POINTER(c_char_p)],
+    )
+    _define_optional(
+        lib,
+        "rnp_entropy_decode_human_readable",
+        [c_char_p, c_void_p, POINTER(c_char_p)],
+    )
+    _define_optional(
+        lib,
+        "rnp_entropy_encoding_validate",
+        [c_char_p, c_void_p],
+    )
 
     lib.rnp_buffer_destroy.argtypes = [c_void_p]
     lib.rnp_buffer_destroy.restype = None
