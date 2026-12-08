@@ -66,7 +66,7 @@ jobs:
       if: matrix.os == 'ubuntu-latest'
 #     build-essential is preinstalled on GHA; libbz2-dev/zlib1g-dev are not on ubuntu-24.04
       run: |
-        sudo apt-get install cmake libbotan-2-dev libjson-c-dev libbz2-dev zlib1g-dev
+        sudo apt-get install cmake libbotan-3-dev libjson-c-dev libbz2-dev zlib1g-dev
         echo LD_LIBRARY_PATH="/usr/local/lib:$LD_LIBRARY_PATH" >> $GITHUB_ENV
 
     - name: Install packages MacOS
@@ -86,8 +86,8 @@ jobs:
 
     - name: Configure rnp (Ubuntu)
       if: matrix.os == 'ubuntu-latest'
-#     libbotan-2-dev is Botan 2: default 'botan' backend
-      run:  cmake -B rnp/build -DBUILD_TESTING=OFF -DENABLE_DOC=OFF -DBUILD_SHARED_LIBS=ON rnp
+#     libbotan-3-dev is Botan 3: requires the 'botan3' backend (rnp >= 0.17.1)
+      run:  cmake -B rnp/build -DBUILD_TESTING=OFF -DENABLE_DOC=OFF -DBUILD_SHARED_LIBS=ON -DCRYPTO_BACKEND=botan3 rnp
 
     - name: Configure rnp (MacOS)
       if: matrix.os == 'macos-latest'
