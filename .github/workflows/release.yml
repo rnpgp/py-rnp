@@ -13,12 +13,11 @@ on:
 
 permissions:
   contents: write
+  id-token: write
 
 jobs:
   deploy:
     runs-on: ubuntu-latest
-    env:
-      POETRY_PYPI_TOKEN_PYPI: ${{ secrets.RNP_PYPI_API_TOKEN }}
     steps:
     - uses: actions/checkout@v4
 
@@ -47,9 +46,8 @@ jobs:
       run: gh release create "$GITHUB_REF_NAME" dist/* --generate-notes
 
     - name: Publish to PyPI
-      # skipped unless the RNP_PYPI_API_TOKEN secret is configured
-      if: ${{ env.POETRY_PYPI_TOKEN_PYPI != '' }}
-      run: poetry publish --skip-existing
+      # PyPI trusted publishing (OIDC); the project name comes from pyproject.toml
+      uses: pypa/gh-action-pypi-publish@release/v1
 
     - if: github.event_name == 'workflow_dispatch' && github.event.inputs.next_version != 'skip'
       run: |
