@@ -1,11 +1,14 @@
 [project]
-name = "rnp"
+name = "rnp-py"
 version = "0.3.0"
 description = "python bindings for librnp"
 authors = [
     {name = "Daniel Wyatt", email = "daniel.wyatt@ribose.com"},
 ]
 requires-python = ">=3.10"
+
+[tool.poetry]
+packages = [{ include = "rnp" }]
 
 [tool.poetry.group.dev.dependencies]
 pytest = "^9.0.3"
