@@ -1,5 +1,7 @@
 import random
+
 import pytest
+
 import rnp
 
 

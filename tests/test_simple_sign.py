@@ -1,6 +1,8 @@
-import time
 import random
+import time
+
 import pytest
+
 import rnp
 
 

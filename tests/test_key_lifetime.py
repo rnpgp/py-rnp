@@ -21,4 +21,4 @@ def test_key_lifetime():
             if sub["type.str"] == "key expiration time"
         ]
         assert len(exp) == 1
-        exp[0]["key expiration"] == 1234
+        assert exp[0]["key expiration"] == 1234

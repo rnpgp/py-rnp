@@ -1,17 +1,17 @@
-from ctypes import pointer, c_uint8, c_char, c_char_p, c_bool, c_size_t, byref
 import json
+from ctypes import byref, c_bool, c_char, c_char_p, c_size_t, c_uint8, pointer
 
 from .lib import (
-    _lib,
+    RNP_DUMP_GRIP,
+    RNP_DUMP_MPI,
+    RNP_DUMP_RAW,
+    RNP_JSON_DUMP_GRIP,
+    RNP_JSON_DUMP_MPI,
+    RNP_JSON_DUMP_RAW,
     _encode,
     _flags,
     _inp,
-    RNP_JSON_DUMP_MPI,
-    RNP_JSON_DUMP_RAW,
-    RNP_JSON_DUMP_GRIP,
-    RNP_DUMP_MPI,
-    RNP_DUMP_RAW,
-    RNP_DUMP_GRIP,
+    _lib,
 )
 from .output import Output
 
