@@ -1,13 +1,13 @@
 from ctypes import (
+    POINTER,
+    addressof,
+    byref,
+    c_bool,
     c_size_t,
     c_uint8,
     c_uint32,
-    c_bool,
     c_void_p,
-    POINTER,
     cast,
-    byref,
-    addressof,
 )
 
 from .lib import _lib

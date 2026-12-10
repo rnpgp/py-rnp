@@ -1,0 +1,21 @@
+version: 2
+updates:
+  - package-ecosystem: 'github-actions'
+    directory: '/'
+    schedule:
+      interval: 'weekly'
+    groups:
+      actions:
+        patterns:
+          - '*'
+
+  - package-ecosystem: 'pip'
+    # poetry-core pyproject + poetry.lock are handled by the pip ecosystem
+    # (rnpgp/py-rnp#19 stage 3: dependency/lockfile discipline)
+    directory: '/'
+    schedule:
+      interval: 'weekly'
+    groups:
+      python-deps:
+        patterns:
+          - '*'

@@ -1,0 +1,290 @@
+name: wheels
+
+# cibuildwheel pipeline (rnpgp/py-rnp#19, stage 1).
+#
+# librnp is built ONCE per platform/ABI ("librnp" jobs) and uploaded as an
+# artifact; every CPython version's wheel build inside a "wheel" job reuses
+# that artifact (one job per OS+arch covers CPython 3.10-3.13).
+#
+# Library bundling policy:
+# - manylinux/musllinux: librnp is copied into the wheel's rnp/ package and
+#   auditwheel vendors its non-policy dependencies (botan, json-c).
+# - macOS: delocate vendors botan/json-c from the Homebrew installation of
+#   the wheel job's runner.
+# - Windows: rnp.dll plus its dependency DLLs are copied next to the ctypes
+#   loader target (scripts/repair_wheel_windows.py); delvewheel cannot see
+#   ctypes-loaded DLLs.
+#
+# The glibc artifacts are built in AlmaLinux 10 containers (EPEL botan3,
+# glibc 2.39) so that vendored libraries satisfy the manylinux_2_39 policy;
+# the musl artifacts use Alpine 3.20 to match musllinux_1_2.
+#
+# Publishing notes:
+# - Tag pushes attach the platform wheels to the GitHub release and publish
+#   to PyPI. The sdist and the pure-Python wheel keep being published by
+#   release.yml (trusted publishing, already SOTA); this workflow only ever
+#   publishes platform-tagged wheels, so filenames never collide.
+# - workflow_dispatch with dry_run=true publishes to TestPyPI instead.
+# - MAINTAINER NOTE (one-time): PyPI needs a second trusted-publisher entry
+#   for this workflow (project rnp-py -> publishing -> rnpgp/py-rnp @
+#   .github/workflows/wheels.yml), separate from the release.yml entry.
+
+on:
+  workflow_dispatch:
+    inputs:
+      dry_run:
+        description: 'Publish wheels to TestPyPI instead of PyPI'
+        type: boolean
+        default: true
+      librnp_ref:
+        description: 'librnp git ref to build against (tag, branch or SHA)'
+        required: false
+        default: 'v0.19.0-rc.1'
+  push:
+    tags: [ 'v*' ]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: '${{ github.workflow }}-${{ github.head_ref || github.ref_name }}'
+  cancel-in-progress: false
+
+env:
+  # Keep the librnp ref pinned for reproducible wheels; mirrors the pinned
+  # ref in ci.yml's test matrix.
+  LIBRNP_REF: ${{ github.event.inputs.librnp_ref || 'v0.19.0-rc.1' }}
+
+jobs:
+  librnp:
+    name: librnp (${{ matrix.name }})
+    runs-on: ${{ matrix.runs-on }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+        - name: linux-x86_64-glibc
+          runs-on: ubuntu-latest
+          container-image: almalinux:10
+        - name: linux-aarch64-glibc
+          runs-on: ubuntu-24.04-arm
+          container-image: almalinux:10
+        - name: linux-x86_64-musl
+          runs-on: ubuntu-latest
+          container-image: alpine:3.20
+        - name: linux-aarch64-musl
+          runs-on: ubuntu-24.04-arm
+          container-image: alpine:3.20
+        - name: macos-arm64
+          runs-on: macos-15
+        - name: macos-x86_64
+          runs-on: macos-15-intel
+        - name: windows-x86_64
+          runs-on: windows-latest
+    steps:
+    - name: Checkout py-rnp
+      uses: actions/checkout@v4
+
+    - name: Build librnp (AlmaLinux 10 container)
+      if: matrix.container-image == 'almalinux:10'
+      run: >
+        docker run --rm
+        -e LIBRNP_REF
+        -v "$PWD":/io
+        ${{ matrix.container-image }}
+        bash -euc '
+          dnf install -y epel-release
+          dnf config-manager --set-enabled crb
+          dnf install -y cmake gcc gcc-c++ make git botan3-devel json-c-devel bzip2-devel zlib-devel
+          git clone --depth 1 --recurse-submodules --shallow-submodules -b "$LIBRNP_REF" https://github.com/rnpgp/rnp /tmp/rnp
+          cmake -S /tmp/rnp -B /tmp/rnp/build -DBUILD_TESTING=OFF -DENABLE_DOC=OFF -DBUILD_SHARED_LIBS=ON -DCRYPTO_BACKEND=botan3
+          cmake --build /tmp/rnp/build -j "$(nproc)"
+          cmake --install /tmp/rnp/build --prefix /io/artifact/usr/local
+          cp -a /usr/lib64/libbotan-3.so* /usr/lib64/libjson-c.so* /io/artifact/usr/local/lib/
+          tar czf /io/librnp-${{ matrix.name }}.tar.gz -C /io/artifact usr
+        '
+
+    - name: Build librnp (Alpine 3.20 container)
+      if: matrix.container-image == 'alpine:3.20'
+      run: >
+        docker run --rm
+        -e LIBRNP_REF
+        -v "$PWD":/io
+        ${{ matrix.container-image }}
+        sh -euc '
+          apk add --no-cache build-base cmake git botan3-dev json-c-dev bzip2-dev zlib-dev linux-headers
+          git clone --depth 1 --recurse-submodules --shallow-submodules -b "$LIBRNP_REF" https://github.com/rnpgp/rnp /tmp/rnp
+          cmake -S /tmp/rnp -B /tmp/rnp/build -DBUILD_TESTING=OFF -DENABLE_DOC=OFF -DBUILD_SHARED_LIBS=ON -DCRYPTO_BACKEND=botan3
+          cmake --build /tmp/rnp/build -j "$(nproc)"
+          cmake --install /tmp/rnp/build --prefix /io/artifact/usr/local
+          cp -a /usr/lib/libbotan-3.so* /usr/lib/libjson-c.so* /io/artifact/usr/local/lib/
+          tar czf /io/librnp-${{ matrix.name }}.tar.gz -C /io/artifact usr
+        '
+
+    - name: Build librnp (macOS)
+      if: runner.os == 'macOS'
+      uses: ./.github/actions/setup-librnp
+      with:
+        ref: ${{ env.LIBRNP_REF }}
+      env:
+        MACOSX_DEPLOYMENT_TARGET: '11.0'
+
+    - name: Collect librnp artifact (macOS)
+      if: runner.os == 'macOS'
+      run: |
+        set -euo pipefail
+        mkdir -p artifact/lib
+        cp /usr/local/lib/librnp*.dylib artifact/lib/
+        cp "$(brew --prefix botan)/lib"/libbotan*.dylib artifact/lib/
+        cp "$(brew --prefix json-c)/lib"/libjson-c*.dylib artifact/lib/
+        tar czf "librnp-${{ matrix.name }}.tar.gz" -C artifact lib
+
+    - name: Build librnp (Windows)
+      if: runner.os == 'Windows'
+      uses: ./.github/actions/setup-librnp
+      with:
+        ref: ${{ env.LIBRNP_REF }}
+
+    - name: Collect librnp artifact (Windows)
+      if: runner.os == 'Windows'
+      shell: pwsh
+      run: |
+        New-Item -ItemType Directory -Force -Path artifact/dlls
+        Copy-Item -Recurse -Path "$env:RUNNER_TEMP\librnp" -Destination "artifact\librnp"
+        Copy-Item -Path "$env:VCPKG_INSTALLATION_ROOT\installed\x64-windows\bin\*.dll" -Destination "artifact\dlls"
+        Compress-Archive -Path "artifact\*" -DestinationPath "librnp-${{ matrix.name }}.zip"
+
+    - name: Upload librnp artifact
+      uses: actions/upload-artifact@v4
+      with:
+        name: librnp-${{ matrix.name }}
+        path: |
+          librnp-${{ matrix.name }}.tar.gz
+          librnp-${{ matrix.name }}.zip
+        if-no-files-found: error
+        retention-days: 7
+
+  wheels:
+    name: wheels (${{ matrix.name }})
+    needs: librnp
+    runs-on: ${{ matrix.runs-on }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+        - name: linux-x86_64
+          runs-on: ubuntu-latest
+          artifact: librnp-linux-x86_64-glibc
+          cibw-build: 'cp{310,311,312,313}-manylinux_x86_64'
+          manylinux-image: manylinux_2_39
+        - name: linux-aarch64
+          runs-on: ubuntu-24.04-arm
+          artifact: librnp-linux-aarch64-glibc
+          cibw-build: 'cp{310,311,312,313}-manylinux_aarch64'
+          manylinux-image: manylinux_2_39
+        - name: musllinux-x86_64
+          runs-on: ubuntu-latest
+          artifact: librnp-linux-x86_64-musl
+          cibw-build: 'cp{310,311,312,313}-musllinux_x86_64'
+          musllinux-image: musllinux_1_2
+        - name: musllinux-aarch64
+          runs-on: ubuntu-24.04-arm
+          artifact: librnp-linux-aarch64-musl
+          cibw-build: 'cp{310,311,312,313}-musllinux_aarch64'
+          musllinux-image: musllinux_1_2
+        - name: macos-arm64
+          runs-on: macos-15
+          artifact: librnp-macos-arm64
+          cibw-build: 'cp{310,311,312,313}-macosx_arm64'
+        - name: macos-x86_64
+          runs-on: macos-15-intel
+          artifact: librnp-macos-x86_64
+          cibw-build: 'cp{310,311,312,313}-macosx_x86_64'
+        - name: windows-x86_64
+          runs-on: windows-latest
+          artifact: librnp-windows-x86_64
+          cibw-build: 'cp{310,311,312,313}-win_amd64'
+    steps:
+    - name: Checkout py-rnp
+      uses: actions/checkout@v4
+
+    - name: Extract librnp artifact (macOS)
+      # Installs librnp and the vendored dependency dylibs into /usr/local;
+      # Homebrew keeps the same absolute dependency paths, so delocate
+      # resolves them from the botan/json-c installed below.
+      if: runner.os == 'macOS'
+      run: sudo tar xzf "librnp-artifact/${{ matrix.artifact }}.tar.gz" -C /
+
+    - name: Install packages (macOS)
+      # Homebrew botan/json-c are needed at repair time: delocate vendors
+      # them into the wheel from the runner's installation.
+      if: runner.os == 'macOS'
+      run: brew install botan json-c
+
+    - name: Download librnp artifact
+      uses: actions/download-artifact@v4
+      with:
+        name: ${{ matrix.artifact }}
+        path: librnp-artifact
+
+    - name: Build wheels
+      uses: pypa/cibuildwheel@v3.3.0
+      env:
+        CIBW_BUILD: ${{ matrix.cibw-build }}
+        CIBW_MANYLINUX_X86_64_IMAGE: ${{ matrix.manylinux-image || '' }}
+        CIBW_MANYLINUX_AARCH64_IMAGE: ${{ matrix.manylinux-image || '' }}
+        CIBW_MUSLLINUX_X86_64_IMAGE: ${{ matrix.musllinux-image || '' }}
+        CIBW_MUSLLINUX_AARCH64_IMAGE: ${{ matrix.musllinux-image || '' }}
+        CIBW_ENVIRONMENT_LINUX: 'LD_LIBRARY_PATH="/usr/local/lib:$LD_LIBRARY_PATH"'
+        CIBW_ENVIRONMENT_MACOS: 'MACOSX_DEPLOYMENT_TARGET=11.0'
+        CIBW_ENVIRONMENT_WINDOWS: 'RNP_DLL_DIR="%GITHUB_WORKSPACE%\librnp-artifact"'
+        CIBW_BEFORE_ALL_LINUX: |
+          tar xzf "$GITHUB_WORKSPACE/librnp-artifact/"*.tar.gz -C /
+          mkdir -p /etc/ld.so.conf.d
+          echo /usr/local/lib > /etc/ld.so.conf.d/zz-librnp.conf
+          ldconfig
+        CIBW_BEFORE_BUILD_LINUX: |
+          set -e
+          cp -L /usr/local/lib/librnp.so "{package}/rnp/librnp.so"
+        CIBW_BEFORE_BUILD_MACOS: |
+          set -e
+          cp /usr/local/lib/librnp.dylib "{package}/rnp/librnp.dylib"
+        CIBW_REPAIR_WHEEL_COMMAND_WINDOWS: 'python "{package}/scripts/repair_wheel_windows.py" "{wheel}" "{dest_dir}"'
+        CIBW_TEST_COMMAND: 'python -c "import rnp; print(rnp.version_string())"'
+
+    - name: Upload wheels
+      uses: actions/upload-artifact@v4
+      with:
+        name: wheel-${{ matrix.name }}
+        path: wheelhouse/*.whl
+        if-no-files-found: error
+        retention-days: 7
+
+  publish:
+    needs: wheels
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      id-token: write
+      attestations: write
+    steps:
+    - name: Download wheels
+      uses: actions/download-artifact@v4
+      with:
+        pattern: 'wheel-*'
+        path: wheelhouse
+        merge-multiple: true
+
+    - name: Attach wheels to GitHub release
+      if: startsWith(github.ref, 'refs/tags/v')
+      env:
+        GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      run: gh release upload "$GITHUB_REF_NAME" wheelhouse/*.whl --clobber
+
+    - name: Publish to PyPI
+      # PyPI trusted publishing (OIDC). See the MAINTAINER NOTE at the top
+      # of this file: this workflow needs its own trusted-publisher entry.
+      uses: pypa/gh-action-pypi-publish@release/v1
+      with:
+        packages-dir: wheelhouse
+        repository-url: ${{ github.event.inputs.dry_run == 'true' && 'https://test.pypi.org/legacy/' || 'https://pypi.org/pypi/' }}

@@ -1,7 +1,7 @@
-from ctypes import c_void_p, byref
+from ctypes import byref, c_void_p
 
-from ..lib import _lib
 from ..key import Key
+from ..lib import _lib
 
 
 class Generate:

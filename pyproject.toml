@@ -23,6 +23,43 @@ pylint = "^3.0"
 # c_void_p() / c_size_t() call is a false positive here.
 disable = ["no-value-for-parameter"]
 
+[tool.ruff]
+line-length = 88
+target-version = "py310"
+
+[tool.ruff.lint]
+# Formatting stays with black (enforced in tox); ruff gates lint rules only.
+select = ["E", "F", "W", "I", "B", "UP"]
+
+[tool.mypy]
+python_version = "3.10"
+strict = true
+
+[[tool.mypy.overrides]]
+# Ratchet (rnpgp/py-rnp#19 stage 2): the legacy modules are not annotated
+# yet. These overrides are expected to shrink until plain `strict = true`
+# holds without them.
+module = "rnp.*"
+disallow_untyped_defs = false
+disallow_incomplete_defs = false
+disallow_untyped_calls = false
+warn_return_any = false
+# ctypes idiom bridge: c_char_p().value is typed `bytes | None` but the
+# bindings treat NULL as unreachable for decoded strings.
+strict_optional = false
+
+[[tool.mypy.overrides]]
+# Ratchet: dynamically-populated wrapper attributes; annotate and remove.
+module = ["rnp.uid", "rnp.output"]
+disable_error_code = ["attr-defined", "assignment"]
+
+[tool.coverage.run]
+source = ["rnp"]
+branch = true
+
+[tool.coverage.report]
+show_missing = true
+
 [build-system]
 requires = ["poetry-core>=2.0"]
 build-backend = "poetry.core.masonry.api"

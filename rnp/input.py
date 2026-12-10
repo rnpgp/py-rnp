@@ -1,13 +1,13 @@
 from ctypes import (
+    CFUNCTYPE,
+    POINTER,
+    byref,
     c_bool,
+    c_size_t,
     c_uint8,
     c_void_p,
-    c_size_t,
-    byref,
-    py_object,
     cast,
-    POINTER,
-    CFUNCTYPE,
+    py_object,
 )
 
 from .lib import _lib

@@ -1,4 +1,5 @@
 import pytest
+
 import rnp
 
 RNP_ERROR_SIGNATURE_INVALID = 0x12000002

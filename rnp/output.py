@@ -1,24 +1,24 @@
 from ctypes import (
-    c_bool,
-    c_uint8,
-    c_void_p,
-    c_size_t,
-    pointer,
+    CFUNCTYPE,
+    POINTER,
     addressof,
     byref,
-    py_object,
+    c_bool,
+    c_size_t,
+    c_uint8,
+    c_void_p,
     cast,
-    POINTER,
-    CFUNCTYPE,
+    pointer,
+    py_object,
 )
 
 from .lib import (
-    _lib,
-    _flags,
-    _encode,
-    _inp,
     RNP_OUTPUT_FILE_OVERWRITE,
     RNP_OUTPUT_FILE_RANDOM,
+    _encode,
+    _flags,
+    _inp,
+    _lib,
 )
 
 

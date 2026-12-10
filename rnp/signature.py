@@ -1,26 +1,27 @@
 import json
 from ctypes import (
+    addressof,
+    byref,
+    c_bool,
     c_char_p,
+    c_size_t,
     c_uint8,
     c_uint32,
-    c_bool,
     c_void_p,
-    c_size_t,
-    byref,
     pointer,
-    addressof,
 )
+
+from .key import Key
 from .lib import (
-    _lib,
-    _flags,
+    RNP_ERROR_NOT_FOUND,
+    RNP_JSON_DUMP_GRIP,
     RNP_JSON_DUMP_MPI,
     RNP_JSON_DUMP_RAW,
-    RNP_JSON_DUMP_GRIP,
     RNP_KEY_EXPORT_ARMORED,
-    RNP_ERROR_NOT_FOUND,
     RnpException,
+    _flags,
+    _lib,
 )
-from .key import Key
 from .output import Output
 
 

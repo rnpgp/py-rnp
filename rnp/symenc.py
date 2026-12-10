@@ -1,4 +1,4 @@
-from ctypes import c_char_p, c_uint32, byref
+from ctypes import byref, c_char_p, c_uint32
 
 from .lib import _lib
 

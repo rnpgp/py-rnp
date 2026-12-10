@@ -2,6 +2,7 @@ import gc
 import os
 
 import pytest
+
 import rnp
 
 
