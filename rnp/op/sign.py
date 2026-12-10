@@ -1,6 +1,6 @@
-from ctypes import c_void_p, byref
+from ctypes import byref, c_void_p
 
-from ..lib import _lib, _inp
+from ..lib import _inp, _lib
 
 
 class Sign:

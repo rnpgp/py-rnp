@@ -74,7 +74,7 @@ def test_dearmor_key(tmp_path):
     rnp.dearmor(
         rnp.Input.from_path("tests/data/keys/alice-pub.asc"), rnp.Output.to_path(path)
     )
-    rnp.guess_contents(rnp.Input.from_path(path)) == "public key"
+    assert rnp.guess_contents(rnp.Input.from_path(path)) == "public key"
 
 
 def test_armor_public_key():
