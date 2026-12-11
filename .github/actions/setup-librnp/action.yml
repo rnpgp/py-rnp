@@ -39,53 +39,56 @@ runs:
       shell: pwsh
       run: vcpkg install botan json-c bzip2 zlib --triplet x64-windows
 
+    # NOTE: the checkout path must NOT be 'rnp' — that is py-rnp's own Python
+    # package directory, and actions/checkout would wipe its contents and
+    # black/flake8/pylint (run against 'rnp' by tox) would scan librnp's tree.
     - name: Checkout rnp
       uses: actions/checkout@v4
       with:
         repository: rnpgp/rnp
         ref: ${{ inputs.ref }}
         submodules: true
-        path: rnp
+        path: librnp
 
     - name: Configure rnp (Ubuntu)
       if: runner.os == 'Linux'
       # libbotan-3-dev is Botan 3: requires the 'botan3' backend (rnp >= 0.17.1)
       shell: bash
-      run: cmake -B rnp/build -DBUILD_TESTING=OFF -DENABLE_DOC=OFF -DBUILD_SHARED_LIBS=ON -DCRYPTO_BACKEND=botan3 rnp
+      run: cmake -B librnp/build -DBUILD_TESTING=OFF -DENABLE_DOC=OFF -DBUILD_SHARED_LIBS=ON -DCRYPTO_BACKEND=botan3 librnp
 
     - name: Configure rnp (macOS)
       if: runner.os == 'macOS'
       # brew botan is Botan 3: requires the 'botan3' backend (rnp >= 0.17.1)
       shell: bash
-      run: cmake -B rnp/build -DBUILD_TESTING=OFF -DENABLE_DOC=OFF -DBUILD_SHARED_LIBS=ON -DCRYPTO_BACKEND=botan3 rnp
+      run: cmake -B librnp/build -DBUILD_TESTING=OFF -DENABLE_DOC=OFF -DBUILD_SHARED_LIBS=ON -DCRYPTO_BACKEND=botan3 librnp
 
     - name: Configure rnp (Windows)
       if: runner.os == 'Windows'
       shell: pwsh
       run: >
-        cmake -B rnp/build
+        cmake -B librnp/build
         "-DCMAKE_TOOLCHAIN_FILE=$env:VCPKG_INSTALLATION_ROOT/scripts/buildsystems/vcpkg.cmake"
         -DVCPKG_TARGET_TRIPLET=x64-windows
         -DBUILD_TESTING=OFF -DENABLE_DOC=OFF -DBUILD_SHARED_LIBS=ON
         -DCRYPTO_BACKEND=botan3
-        rnp
+        librnp
 
     - name: Build rnp (Ubuntu/macOS)
       if: runner.os != 'Windows'
       shell: bash
-      run: cmake --build rnp/build
+      run: cmake --build librnp/build
 
     - name: Build rnp (Windows)
       if: runner.os == 'Windows'
       shell: pwsh
-      run: cmake --build rnp/build --config Release
+      run: cmake --build librnp/build --config Release
 
     - name: Install rnp (Ubuntu/macOS)
       if: runner.os != 'Windows'
       shell: bash
-      run: sudo cmake --install rnp/build
+      run: sudo cmake --install librnp/build
 
     - name: Install rnp (Windows)
       if: runner.os == 'Windows'
       shell: pwsh
-      run: cmake --install rnp/build --prefix "$env:RUNNER_TEMP\librnp"
+      run: cmake --install librnp/build --prefix "$env:RUNNER_TEMP\librnp"
