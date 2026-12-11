@@ -63,7 +63,10 @@ jobs:
         python-version: '3.12'
 
     - name: Install test dependencies
-      run: pip install 'pytest>=9,<10' pytest-cov==7.1.0
+      # the rnp package itself is installed editable: bare pytest does not
+      # put the checkout root on sys.path (the tox envs install the sdist
+      # instead), so `import rnp` would fail at collection
+      run: pip install -e . 'pytest>=9,<10' pytest-cov==7.1.0
 
     - name: Run tests with coverage
       run: pytest --cov=rnp --cov-report=xml --cov-report=term
