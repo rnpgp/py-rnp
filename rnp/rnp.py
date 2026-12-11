@@ -1,42 +1,42 @@
 #!/usr/bin/env python
 
+import json
 from collections.abc import Iterable
-
 from ctypes import (
-    pointer,
+    CFUNCTYPE,
+    POINTER,
+    addressof,
+    byref,
     c_bool,
+    c_char,
     c_char_p,
-    c_void_p,
     c_size_t,
     c_uint32,
     c_uint64,
-    byref,
-    c_char,
-    addressof,
-    py_object,
+    c_void_p,
     cast,
-    CFUNCTYPE,
-    POINTER,
+    pointer,
+    py_object,
 )
-import json
+
+from .key import Key
 from .lib import (
-    _lib,
-    _flags,
-    _obj,
-    _encode,
-    _inp,
-    PASS_PROVIDER,
     KEY_PROVIDER,
+    PASS_PROVIDER,
+    RNP_LOAD_SAVE_PERMISSIVE,
     RNP_LOAD_SAVE_PUBLIC_KEYS,
     RNP_LOAD_SAVE_SECRET_KEYS,
-    RNP_LOAD_SAVE_PERMISSIVE,
     RNP_LOAD_SAVE_SINGLE,
+    _encode,
+    _flags,
+    _inp,
+    _lib,
+    _obj,
 )
-from .output import Output
-from .key import Key
+from .op.encrypt import Encrypt
 from .op.sign import Sign
 from .op.verify import Verify
-from .op.encrypt import Encrypt
+from .output import Output
 
 
 class Rnp:

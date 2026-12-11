@@ -1,6 +1,6 @@
-from ctypes import c_void_p, byref
+from ctypes import byref, c_void_p
 
-from .lib import _lib, _obj, _encode, RNP_REVOKER_SENSITIVE
+from .lib import RNP_REVOKER_SENSITIVE, _encode, _lib, _obj
 from .signature import Signature
 
 

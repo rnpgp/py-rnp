@@ -1,20 +1,22 @@
 #!/usr/bin/env python
 
+import glob
 import io
 import os
+import sys
 from ctypes import (
     CDLL,
     CFUNCTYPE,
     POINTER,
+    c_bool,
+    c_char,
+    c_char_p,
+    c_int,
+    c_size_t,
     c_uint8,
     c_uint32,
     c_uint64,
-    c_char_p,
     c_void_p,
-    c_bool,
-    c_size_t,
-    c_int,
-    c_char,
     util,
 )
 
@@ -23,10 +25,10 @@ class RnpException(Exception):
     def __init__(self, message, rc=0):
         self.rc = rc
         if rc == 0:
-            super(RnpException, self).__init__(message)
+            super().__init__(message)
         else:
             desc = _lib.rnp_result_to_string(rc).decode("ascii")
-            super(RnpException, self).__init__("%s: 0x%x (%s)" % (message, rc, desc))
+            super().__init__(f"{message}: 0x{rc:x} ({desc})")
 
     def error_code(self):
         return self.rc
@@ -124,9 +126,44 @@ RNP_ERROR_KEY_NOT_FOUND = 0x12000005
 RNP_ERROR_NO_SUITABLE_KEY = 0x12000006
 
 
+def _bundled_library_paths():
+    """Return candidate paths of a librnp binary bundled inside this package.
+
+    Binary wheels ship librnp next to this module (auditwheel keeps the
+    library in the package dir and moves its vendored dependencies to
+    rnp.libs, delocate moves the dependencies to .dylibs; on Windows the
+    DLLs sit alongside the package). The loader searches those locations
+    before falling back to the system library search.
+    """
+    package_dir = os.path.dirname(os.path.abspath(__file__))
+    if sys.platform == "win32":
+        patterns = ["rnp.dll", "librnp.dll"]
+    elif sys.platform == "darwin":
+        patterns = ["librnp.dylib"]
+    else:
+        patterns = ["librnp.so", "librnp.so.*"]
+    search_dirs = [
+        package_dir,
+        os.path.join(package_dir, ".dylibs"),
+        os.path.join(package_dir, "rnp.libs"),
+    ]
+    candidates = []
+    for directory in search_dirs:
+        for pattern in patterns:
+            candidates.extend(sorted(glob.glob(os.path.join(directory, pattern))))
+    return candidates
+
+
 def _load_lib():
     # LIBRNP_PATH may point to the exact library file to load.
-    path = os.environ.get("LIBRNP_PATH") or util.find_library("rnp")
+    path = os.environ.get("LIBRNP_PATH")
+    if not path:
+        for candidate in _bundled_library_paths():
+            try:
+                return CDLL(candidate)
+            except OSError:
+                pass
+        path = util.find_library("rnp")
     if path is None:
         raise RnpException("Unable to locate rnp native library")
     try:
@@ -139,7 +176,7 @@ def _load_lib():
 def _errcheck(rc, fn, _args):
     if rc == 0:
         return rc
-    raise RnpException("%s failed" % (fn.__name__), rc)
+    raise RnpException(f"{fn.__name__} failed", rc)
 
 
 def _setup(lib):
@@ -671,8 +708,8 @@ def _obj(value):
 
 
 def _flags(flags):
-    from functools import reduce
     import operator
+    from functools import reduce
 
     return reduce(
         operator.or_,

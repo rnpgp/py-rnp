@@ -1,5 +1,6 @@
-import rnp
 import pytest
+
+import rnp
 
 
 @pytest.fixture

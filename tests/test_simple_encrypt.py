@@ -1,4 +1,5 @@
 import pytest
+
 import rnp
 
 
@@ -16,7 +17,7 @@ def simple_password_provider(key, reason):
 
 def test_simple_encrypt(rpgp):
     key = rpgp.find_key_by_id("54505a936a4a970e")
-    plaintext = "this is a test".encode("utf-8")
+    plaintext = b"this is a test"
     encrypted = rpgp.encrypt(rnp.Input.from_bytes(plaintext), key)
     assert isinstance(encrypted, bytes)
     rpgp.set_password_provider(simple_password_provider)

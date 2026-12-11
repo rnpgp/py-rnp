@@ -1,0 +1,97 @@
+# Reusable librnp provisioning step.
+#
+# Builds and installs librnp from source with the botan3 backend, matching
+# the provisioning previously inlined in .github/workflows/ci.yml. The
+# cibuildwheel workflow (.github/workflows/wheels.yml) reuses this for its
+# macOS and Windows artifacts; the glibc/musl Linux artifacts are built in
+# AlmaLinux/Alpine containers instead so that the bundled libraries match
+# the manylinux/musllinux ABI policies exactly.
+#
+# inputs:
+#   ref - rnp git ref to build (empty = rnp's default branch)
+
+name: 'Setup librnp'
+description: 'Build and install librnp (botan3 backend) from the rnpgp/rnp sources'
+inputs:
+  ref:
+    description: 'rnp git ref to build (tag, branch or SHA; empty = default branch)'
+    required: false
+    default: ''
+runs:
+  using: 'composite'
+  steps:
+    - name: Install packages (Ubuntu)
+      if: runner.os == 'Linux'
+      shell: bash
+      run: |
+        sudo apt-get install cmake libbotan-3-dev libjson-c-dev libbz2-dev zlib1g-dev
+        echo LD_LIBRARY_PATH="/usr/local/lib:$LD_LIBRARY_PATH" >> "$GITHUB_ENV"
+
+    - name: Install packages (macOS)
+      if: runner.os == 'macOS'
+      shell: bash
+      run: |
+        brew install botan json-c
+        echo LD_LIBRARY_PATH="/usr/local/lib:$LD_LIBRARY_PATH" >> "$GITHUB_ENV"
+
+    - name: Install packages (Windows)
+      if: runner.os == 'Windows'
+      # getopt and dirent are required by the rnp/rnpkeys CLI targets on
+      # MSVC (GETOPT_LIBRARY/DIRENT_INCLUDE_DIR), the same set rnp's own
+      # windows-native CI installs.
+      shell: pwsh
+      run: vcpkg install botan json-c bzip2 zlib getopt dirent --triplet x64-windows
+
+    # NOTE: the checkout path must NOT be 'rnp' — that is py-rnp's own Python
+    # package directory, and actions/checkout would wipe its contents and
+    # black/flake8/pylint (run against 'rnp' by tox) would scan librnp's tree.
+    - name: Checkout rnp
+      uses: actions/checkout@v4
+      with:
+        repository: rnpgp/rnp
+        ref: ${{ inputs.ref }}
+        submodules: true
+        path: librnp
+
+    - name: Configure rnp (Ubuntu)
+      if: runner.os == 'Linux'
+      # libbotan-3-dev is Botan 3: requires the 'botan3' backend (rnp >= 0.17.1)
+      shell: bash
+      run: cmake -B librnp/build -DBUILD_TESTING=OFF -DENABLE_DOC=OFF -DBUILD_SHARED_LIBS=ON -DCRYPTO_BACKEND=botan3 librnp
+
+    - name: Configure rnp (macOS)
+      if: runner.os == 'macOS'
+      # brew botan is Botan 3: requires the 'botan3' backend (rnp >= 0.17.1)
+      shell: bash
+      run: cmake -B librnp/build -DBUILD_TESTING=OFF -DENABLE_DOC=OFF -DBUILD_SHARED_LIBS=ON -DCRYPTO_BACKEND=botan3 librnp
+
+    - name: Configure rnp (Windows)
+      if: runner.os == 'Windows'
+      shell: pwsh
+      run: >
+        cmake -B librnp/build
+        "-DCMAKE_TOOLCHAIN_FILE=$env:VCPKG_INSTALLATION_ROOT/scripts/buildsystems/vcpkg.cmake"
+        -DVCPKG_TARGET_TRIPLET=x64-windows
+        -DBUILD_TESTING=OFF -DENABLE_DOC=OFF -DBUILD_SHARED_LIBS=ON
+        -DCRYPTO_BACKEND=botan3
+        librnp
+
+    - name: Build rnp (Ubuntu/macOS)
+      if: runner.os != 'Windows'
+      shell: bash
+      run: cmake --build librnp/build
+
+    - name: Build rnp (Windows)
+      if: runner.os == 'Windows'
+      shell: pwsh
+      run: cmake --build librnp/build --config Release
+
+    - name: Install rnp (Ubuntu/macOS)
+      if: runner.os != 'Windows'
+      shell: bash
+      run: sudo cmake --install librnp/build
+
+    - name: Install rnp (Windows)
+      if: runner.os == 'Windows'
+      shell: pwsh
+      run: cmake --install librnp/build --prefix "$env:RUNNER_TEMP\librnp"

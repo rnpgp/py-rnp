@@ -1,0 +1,7 @@
+# actionlint configuration.
+# macos-15-intel is a GitHub-hosted runner label (see actions/runner-images)
+# that predates actionlint 1.7.7's built-in label database; register it here
+# until the bundled database picks it up.
+self-hosted-runner:
+  labels:
+    - macos-15-intel

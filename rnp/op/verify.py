@@ -1,10 +1,10 @@
-from ctypes import c_void_p, c_size_t, c_uint32, c_bool, c_char, c_char_p, byref
+from ctypes import byref, c_bool, c_char, c_char_p, c_size_t, c_uint32, c_void_p
 
-from ..lib import _lib, _inp
-from ..output import Output
 from ..key import Key
-from ..signature import Signature
+from ..lib import _inp, _lib
+from ..output import Output
 from ..recipient import Recipient
+from ..signature import Signature
 from ..symenc import Symenc
 
 
