@@ -36,8 +36,11 @@ runs:
 
     - name: Install packages (Windows)
       if: runner.os == 'Windows'
+      # getopt and dirent are required by the rnp/rnpkeys CLI targets on
+      # MSVC (GETOPT_LIBRARY/DIRENT_INCLUDE_DIR), the same set rnp's own
+      # windows-native CI installs.
       shell: pwsh
-      run: vcpkg install botan json-c bzip2 zlib --triplet x64-windows
+      run: vcpkg install botan json-c bzip2 zlib getopt dirent --triplet x64-windows
 
     # NOTE: the checkout path must NOT be 'rnp' — that is py-rnp's own Python
     # package directory, and actions/checkout would wipe its contents and
