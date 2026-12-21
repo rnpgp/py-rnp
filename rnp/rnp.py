@@ -39,7 +39,6 @@ from .op.sign import Sign
 from .op.verify import Verify
 from .op.encrypt import Encrypt
 
-
 _SECURITY_RULE_TYPES = {
     "hash": "hash algorithm",
     "symmetric": "symmetric algorithm",
