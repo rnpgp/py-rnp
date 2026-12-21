@@ -237,9 +237,9 @@ jobs:
         CIBW_MUSLLINUX_AARCH64_IMAGE: ${{ matrix.musllinux-image || '' }}
         CIBW_ENVIRONMENT_LINUX: 'LD_LIBRARY_PATH="/usr/local/lib:$LD_LIBRARY_PATH"'
         CIBW_ENVIRONMENT_MACOS: 'MACOSX_DEPLOYMENT_TARGET=11.0'
-        CIBW_ENVIRONMENT_WINDOWS: 'RNP_DLL_DIR="%GITHUB_WORKSPACE%\librnp-artifact"'
+        CIBW_ENVIRONMENT_WINDOWS: 'RNP_DLL_DIR="$GITHUB_WORKSPACE/librnp-artifact"'
         CIBW_BEFORE_ALL_LINUX: |
-          tar xzf "$GITHUB_WORKSPACE/librnp-artifact/"*.tar.gz -C /
+          tar xzf "{project}/librnp-artifact/"*.tar.gz -C /
           mkdir -p /etc/ld.so.conf.d
           echo /usr/local/lib > /etc/ld.so.conf.d/zz-librnp.conf
           ldconfig
