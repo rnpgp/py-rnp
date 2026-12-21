@@ -77,7 +77,7 @@ def test_simple_sign_cleartext(rpgp, key):
     key2 = rpgp.find_key_by_fingerprint("be1c4ab951f4c2f6b604c7f82fcadf05ffa501bb")
     key2.unlock("password")
     signature = rpgp.sign_cleartext([key, key2], rnp.Input.from_bytes(b"some data"))
-    assert signature.startswith(b"-----BEGIN PGP SIGNED MESSAGE-----\r\n")
+    assert signature.splitlines()[0] == b"-----BEGIN PGP SIGNED MESSAGE-----"
     pkts = rnp.parse(rnp.Input.from_bytes(signature))
 
     assert [pkt["header"]["tag.str"] for pkt in pkts] == ["Signature", "Signature"]
