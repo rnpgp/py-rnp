@@ -208,24 +208,24 @@ jobs:
     - name: Checkout py-rnp
       uses: actions/checkout@v4
 
+    - name: Download librnp artifact
+      uses: actions/download-artifact@v4
+      with:
+        name: ${{ matrix.artifact }}
+        path: librnp-artifact
+
     - name: Extract librnp artifact (macOS)
       # Installs librnp and the vendored dependency dylibs into /usr/local;
       # Homebrew keeps the same absolute dependency paths, so delocate
       # resolves them from the botan/json-c installed below.
       if: runner.os == 'macOS'
-      run: sudo tar xzf "librnp-artifact/${{ matrix.artifact }}.tar.gz" -C /
+      run: sudo tar xzf "librnp-artifact/${{ matrix.artifact }}.tar.gz" -C /usr/local
 
     - name: Install packages (macOS)
       # Homebrew botan/json-c are needed at repair time: delocate vendors
       # them into the wheel from the runner's installation.
       if: runner.os == 'macOS'
       run: brew install botan json-c
-
-    - name: Download librnp artifact
-      uses: actions/download-artifact@v4
-      with:
-        name: ${{ matrix.artifact }}
-        path: librnp-artifact
 
     - name: Build wheels
       uses: pypa/cibuildwheel@v3.3.0
