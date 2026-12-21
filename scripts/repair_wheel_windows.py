@@ -45,10 +45,11 @@ def main() -> int:
     dest_dir = Path(sys.argv[2])
     dll_dir = Path(os.environ["RNP_DLL_DIR"])
 
-    dlls = _collect_dlls(dll_dir)
-    if not dlls:
+    all_dlls = _collect_dlls(dll_dir)
+    if not all_dlls:
         print(f"error: no DLLs found under {dll_dir}", file=sys.stderr)
         return 1
+    dlls_by_name = {dll.name: dll for dll in all_dlls}
 
     parts = wheel.name[: -len(".whl")].split("-")
     if len(parts) != 5:
@@ -66,9 +67,14 @@ def main() -> int:
             data = src.read(info.filename)
             if info.filename.endswith(".dist-info/WHEEL"):
                 data = re.sub(rb"Tag: [^\r\n]*", wheel_tag, data)
+                data = re.sub(
+                    rb"Root-Is-Purelib: [^\r\n]*",
+                    b"Root-Is-Purelib: false",
+                    data,
+                )
             dst.writestr(info, data)
-        for dll in dlls:
-            dst.write(dll, f"{PACKAGE_DIR}/{dll.name}")
+        for dll_filename, dll in sorted(dlls_by_name.items()):
+            dst.write(dll, f"{PACKAGE_DIR}/{dll_filename}")
 
     print(f"repaired wheel: {out_path}")
     return 0
