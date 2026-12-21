@@ -57,7 +57,7 @@ runs:
           --without-os-features=sandbox_proc
         make -j"$(sysctl -n hw.ncpu)"
         sudo make install
-        echo LD_LIBRARY_PATH="/usr/local/lib:$LD_LIBRARY_PATH" >> "$GITHUB_ENV"
+        echo LD_LIBRARY_PATH="/usr/local/lib:${LD_LIBRARY_PATH:-}" >> "$GITHUB_ENV"
 
     - name: Install packages (Windows)
       if: runner.os == 'Windows'
