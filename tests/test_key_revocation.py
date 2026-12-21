@@ -46,7 +46,11 @@ def test_key_revocation_code(key):
 
 
 def test_key_revocation_hash(rpgp, key):
-    hashalg = random.choice(rnp.features("hash algorithm"))
+    # Newer default profiles mark legacy hashes insecure for signing.
+    weak = {"MD5", "SHA1", "RIPEMD160"}
+    hashalg = random.choice(
+        [alg for alg in rnp.features("hash algorithm") if alg not in weak]
+    )
     key.revoke(hashalg)
     pkts = key.packets_json()
     pkt = next(
