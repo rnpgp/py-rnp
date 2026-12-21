@@ -137,6 +137,7 @@ jobs:
       uses: ./.github/actions/setup-librnp
       with:
         ref: ${{ env.LIBRNP_REF }}
+        botan_source: 'true'
       env:
         MACOSX_DEPLOYMENT_TARGET: '11.0'
 
@@ -146,12 +147,7 @@ jobs:
         set -euo pipefail
         mkdir -p artifact/lib
         cp /usr/local/lib/librnp*.dylib artifact/lib/
-        if [ "$RUNNER_ARCH" = "X64" ]; then
-          cp /usr/local/lib/libbotan*.dylib artifact/lib/
-        else
-          cp "$(brew --prefix botan)/lib"/libbotan*.dylib artifact/lib/
-          cp "$(brew --prefix json-c)/lib"/libjson-c*.dylib artifact/lib/
-        fi
+        cp /usr/local/lib/libbotan*.dylib artifact/lib/
         tar czf "librnp-${{ matrix.name }}.tar.gz" -C artifact lib
 
     - name: Build librnp (Windows)
@@ -251,13 +247,6 @@ jobs:
     - name: Prepare wheel source (macOS)
       if: runner.os == 'macOS'
       run: cp /usr/local/lib/librnp.dylib rnp/librnp.dylib
-
-    - name: Install packages (macOS arm64)
-      # Homebrew botan/json-c are needed at repair time on arm64: delocate
-      # vendors them into the wheel from the runner's installation. On x86_64
-      # the extracted librnp artifact already provides them under /usr/local.
-      if: runner.os == 'macOS' && runner.arch == 'ARM64'
-      run: brew install botan json-c
 
     - name: Install build frontend
       run: python -m pip install --disable-pip-version-check build
