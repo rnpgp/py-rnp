@@ -2,7 +2,7 @@
 #
 # Builds and installs librnp from source with the botan3 backend, matching
 # the provisioning previously inlined in .github/workflows/ci.yml. The
-# cibuildwheel workflow (.github/workflows/wheels.yml) reuses this for its
+# release workflow (.github/workflows/release.yml) reuses this for its
 # macOS and Windows artifacts; the glibc/musl Linux artifacts are built in
 # AlmaLinux/Alpine containers instead so that the bundled libraries match
 # the manylinux/musllinux ABI policies exactly.
