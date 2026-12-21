@@ -83,7 +83,7 @@ jobs:
           runs-on: windows-latest
     steps:
     - name: Checkout py-rnp
-      uses: actions/checkout@v4
+      uses: actions/checkout@v7
 
     - name: Build librnp (AlmaLinux 10 container)
       if: matrix.container-image == 'almalinux:10'
@@ -155,7 +155,7 @@ jobs:
         Compress-Archive -Path "artifact\*" -DestinationPath "librnp-${{ matrix.name }}.zip"
 
     - name: Upload librnp artifact
-      uses: actions/upload-artifact@v4
+      uses: actions/upload-artifact@v7
       with:
         name: librnp-${{ matrix.name }}
         path: |
@@ -206,10 +206,10 @@ jobs:
           cibw-build: 'cp{310,311,312,313}-win_amd64'
     steps:
     - name: Checkout py-rnp
-      uses: actions/checkout@v4
+      uses: actions/checkout@v7
 
     - name: Download librnp artifact
-      uses: actions/download-artifact@v4
+      uses: actions/download-artifact@v8
       with:
         name: ${{ matrix.artifact }}
         path: librnp-artifact
@@ -228,7 +228,7 @@ jobs:
       run: brew install botan json-c
 
     - name: Build wheels
-      uses: pypa/cibuildwheel@v3.3.0
+      uses: pypa/cibuildwheel@v4.4.0
       env:
         CIBW_BUILD: ${{ matrix.cibw-build }}
         CIBW_MANYLINUX_X86_64_IMAGE: ${{ matrix.manylinux-image || '' }}
@@ -253,7 +253,7 @@ jobs:
         CIBW_TEST_COMMAND: 'python -c "import rnp; print(rnp.version_string())"'
 
     - name: Upload wheels
-      uses: actions/upload-artifact@v4
+      uses: actions/upload-artifact@v7
       with:
         name: wheel-${{ matrix.name }}
         path: wheelhouse/*.whl
@@ -269,7 +269,7 @@ jobs:
       attestations: write
     steps:
     - name: Download wheels
-      uses: actions/download-artifact@v4
+      uses: actions/download-artifact@v8
       with:
         pattern: 'wheel-*'
         path: wheelhouse
