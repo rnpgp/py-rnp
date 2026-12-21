@@ -2,10 +2,9 @@ import gc
 import os
 
 import pytest
+from helpers import allow_legacy_encryption
 
 import rnp
-
-from helpers import allow_legacy_encryption
 
 
 @pytest.fixture

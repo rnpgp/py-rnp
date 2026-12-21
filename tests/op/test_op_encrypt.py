@@ -1,8 +1,8 @@
 import time
 
-import rnp
-
 from helpers import allow_legacy_encryption
+
+import rnp
 
 
 def test_op_encrypt():

@@ -1,8 +1,7 @@
 import pytest
+from helpers import allow_legacy_encryption, allow_sha1_signing
 
 import rnp
-
-from helpers import allow_legacy_encryption, allow_sha1_signing
 
 RNP_ERROR_SIGNATURE_INVALID = 0x12000002
 RNP_ERROR_SIG_LBITS_MISMATCH = 0x14000006
