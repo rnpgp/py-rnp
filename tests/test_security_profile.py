@@ -30,11 +30,6 @@ def test_get_security_rule_default(rpgp):
 
 
 def test_security_rule_allow_then_deny(rpgp, key):
-    # SHA1 data signature made now is rejected by the default rules
-    signature = rpgp.sign(key, rnp.Input.from_bytes(b"test data"), hashalg="SHA1")
-    with pytest.raises(rnp.RnpException):
-        rpgp.verify(rnp.Input.from_bytes(signature))
-
     # explicitly allow SHA1 with an override rule
     rpgp.add_security_rule(
         "hash algorithm",
@@ -45,6 +40,7 @@ def test_security_rule_allow_then_deny(rpgp, key):
     )
     rule = rpgp.get_security_rule("hash algorithm", "SHA1", int(time.time()))
     assert rule["level"] == rnp.RNP_SECURITY_DEFAULT
+    signature = rpgp.sign(key, rnp.Input.from_bytes(b"test data"), hashalg="SHA1")
     rpgp.verify(rnp.Input.from_bytes(signature))
 
     # remove the rule again, restoring the default behaviour
@@ -89,3 +85,46 @@ def test_set_timestamp():
     rpgp.set_timestamp(0)
     key = rpgp.generate_eddsa_25519("timestamp2@test", None)
     assert abs(key.creation_time() - int(time.time())) < 60
+
+
+@pytest.mark.skipif(
+    not rnp.check("have-security-rule-enumeration"),
+    reason="requires librnp 0.19.0+",
+)
+def test_security_rule_enumeration(rpgp):
+    count = rpgp.security_rule_count()
+    assert count > 0
+    rules = rpgp.security_rules()
+    assert len(rules) == count
+    for index, rule in enumerate(rules):
+        assert rpgp.security_rule_at(index) == rule
+        assert rule["type"] in (
+            "hash algorithm",
+            "symmetric algorithm",
+            "public key algorithm",
+        )
+        assert rule["name"]
+    assert any(
+        rule["type"] == "hash algorithm"
+        and rule["name"] == "SHA1"
+        and rule["level"] == rnp.RNP_SECURITY_INSECURE
+        for rule in rules
+    )
+    with pytest.raises(rnp.RnpException):
+        rpgp.security_rule_at(count)
+
+
+@pytest.mark.skipif(
+    not rnp.check("have-security-rule-enumeration"),
+    reason="requires librnp 0.19.0+",
+)
+def test_is_fips_mode_enabled():
+    assert rnp.Rnp().is_fips_mode_enabled() is False
+
+
+def test_security_action_flag_constants():
+    assert rnp.RNP_SECURITY_SIGN_KEY == 1 << 3
+    assert rnp.RNP_SECURITY_SIGN_DATA == 1 << 4
+    assert rnp.RNP_SECURITY_ENCRYPT == 1 << 5
+    assert rnp.RNP_SECURITY_DECRYPT == 1 << 6
+    assert rnp.RNP_SECURITY_GENERATE_KEY == 1 << 7
