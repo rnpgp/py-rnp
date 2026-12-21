@@ -135,8 +135,12 @@ jobs:
         set -euo pipefail
         mkdir -p artifact/lib
         cp /usr/local/lib/librnp*.dylib artifact/lib/
-        cp "$(brew --prefix botan)/lib"/libbotan*.dylib artifact/lib/
-        cp "$(brew --prefix json-c)/lib"/libjson-c*.dylib artifact/lib/
+        if [ "$RUNNER_ARCH" = "X64" ]; then
+          cp /usr/local/lib/libbotan*.dylib artifact/lib/
+        else
+          cp "$(brew --prefix botan)/lib"/libbotan*.dylib artifact/lib/
+          cp "$(brew --prefix json-c)/lib"/libjson-c*.dylib artifact/lib/
+        fi
         tar czf "librnp-${{ matrix.name }}.tar.gz" -C artifact lib
 
     - name: Build librnp (Windows)
@@ -221,10 +225,11 @@ jobs:
       if: runner.os == 'macOS'
       run: sudo tar xzf "librnp-artifact/${{ matrix.artifact }}.tar.gz" -C /usr/local
 
-    - name: Install packages (macOS)
-      # Homebrew botan/json-c are needed at repair time: delocate vendors
-      # them into the wheel from the runner's installation.
-      if: runner.os == 'macOS'
+    - name: Install packages (macOS arm64)
+      # Homebrew botan/json-c are needed at repair time on arm64: delocate
+      # vendors them into the wheel from the runner's installation. On x86_64
+      # the extracted librnp artifact already provides them under /usr/local.
+      if: runner.os == 'macOS' && runner.arch == 'ARM64'
       run: brew install botan json-c
 
     - name: Build wheels

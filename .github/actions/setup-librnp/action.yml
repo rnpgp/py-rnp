@@ -27,11 +27,36 @@ runs:
         sudo apt-get install cmake libbotan-3-dev libjson-c-dev libbz2-dev zlib1g-dev
         echo LD_LIBRARY_PATH="/usr/local/lib:$LD_LIBRARY_PATH" >> "$GITHUB_ENV"
 
-    - name: Install packages (macOS)
-      if: runner.os == 'macOS'
+    - name: Install packages (macOS arm64)
+      if: runner.os == 'macOS' && runner.arch == 'ARM64'
       shell: bash
       run: |
         brew install botan json-c
+        echo LD_LIBRARY_PATH="/usr/local/lib:$LD_LIBRARY_PATH" >> "$GITHUB_ENV"
+
+    - name: Build Botan (macOS x86_64)
+      if: runner.os == 'macOS' && runner.arch == 'X64'
+      shell: bash
+      run: |
+        set -euo pipefail
+        # Homebrew has no x86_64 macOS bottles, so brew installs would build
+        # cmake, python and openssl from source (and can fail linking them).
+        # Build just the shared Botan library into /usr/local instead.
+        curl -fsSL -o "$RUNNER_TEMP/Botan-3.14.1.tar.xz" \
+          https://botan.randombit.net/releases/Botan-3.14.1.tar.xz
+        echo "5b85cba0f014d344eb8e9919aee0a3bdc31e16acb05816410025be9bee1e0930  $RUNNER_TEMP/Botan-3.14.1.tar.xz" \
+          | shasum -a 256 -c -
+        tar -xJf "$RUNNER_TEMP/Botan-3.14.1.tar.xz" -C "$RUNNER_TEMP"
+        cd "$RUNNER_TEMP/Botan-3.14.1"
+        export MACOSX_DEPLOYMENT_TARGET="${MACOSX_DEPLOYMENT_TARGET:-11.0}"
+        python3 configure.py \
+          --prefix=/usr/local \
+          --build-targets=shared \
+          --without-documentation \
+          --no-install-python-module \
+          --without-os-features=sandbox_proc
+        make -j"$(sysctl -n hw.ncpu)"
+        sudo make install
         echo LD_LIBRARY_PATH="/usr/local/lib:$LD_LIBRARY_PATH" >> "$GITHUB_ENV"
 
     - name: Install packages (Windows)
@@ -63,7 +88,12 @@ runs:
       if: runner.os == 'macOS'
       # brew botan is Botan 3: requires the 'botan3' backend (rnp >= 0.17.1)
       shell: bash
-      run: cmake -B librnp/build -DBUILD_TESTING=OFF -DENABLE_DOC=OFF -DBUILD_SHARED_LIBS=ON -DCRYPTO_BACKEND=botan3 librnp
+      run: |
+        if [ "$RUNNER_ARCH" = "X64" ]; then
+          cmake -B librnp/build -DBUILD_TESTING=OFF -DENABLE_DOC=OFF -DBUILD_SHARED_LIBS=ON -DCRYPTO_BACKEND=botan3 -DBOTAN_ROOT_DIR=/usr/local librnp
+        else
+          cmake -B librnp/build -DBUILD_TESTING=OFF -DENABLE_DOC=OFF -DBUILD_SHARED_LIBS=ON -DCRYPTO_BACKEND=botan3 librnp
+        fi
 
     - name: Configure rnp (Windows)
       if: runner.os == 'Windows'
