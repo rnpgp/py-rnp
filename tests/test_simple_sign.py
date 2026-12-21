@@ -34,21 +34,10 @@ def test_simple_sign_with_options(rpgp, key):
     # SHA1 signatures produced later than 2019-01-19 are invalid.
     # MD5 signatures produced later than 2012-01-01 are invalid.
 
-    halg = random.choice(
-        [
-            halg
-            for halg in rnp.features("hash algorithm")
-            if halg != "MD5" and halg != "SHA1"
-        ]
-    )
-
-    calg = random.choice(
-        [
-            calg
-            for calg in rnp.features("compression algorithm")
-            if calg != "Uncompressed"
-        ]
-    )
+    # Newer security profiles mark SHA1 and RIPEMD160 signatures insecure, so
+    # use a fixed secure hash and compression algorithm for this options test.
+    halg = "SHA256"
+    calg = "ZIP"
 
     signature = rpgp.sign(
         key,
