@@ -94,7 +94,7 @@ jobs:
         -v "$PWD":/io
         ${{ matrix.container-image }}
         bash -euc '
-          dnf install -y cmake gcc gcc-c++ make git python3 curl xz bzip2-devel zlib-devel ca-certificates
+          dnf install -y cmake gcc gcc-c++ make git python3 xz bzip2-devel zlib-devel ca-certificates
           curl -fsSL -o /tmp/Botan-3.14.1.tar.xz https://botan.randombit.net/releases/Botan-3.14.1.tar.xz
           echo "5b85cba0f014d344eb8e9919aee0a3bdc31e16acb05816410025be9bee1e0930  /tmp/Botan-3.14.1.tar.xz" | sha256sum -c -
           tar -xJf /tmp/Botan-3.14.1.tar.xz -C /tmp
