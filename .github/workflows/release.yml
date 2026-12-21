@@ -1,13 +1,6 @@
 name: release
 
 on:
-  workflow_dispatch:
-    inputs:
-      next_version:
-        description: |
-          Next release version. Possible values: x.y.z, major, minor, patch or pre|rc|etc
-        required: true
-        default: 'skip'
   push:
     tags: [ v* ]
 
@@ -31,12 +24,6 @@ jobs:
 
     - run: poetry install
 
-    - if: github.event_name == 'workflow_dispatch' && github.event.inputs.next_version != 'skip'
-      run: |
-        git config user.name github-actions
-        git config user.email github-actions@github.com
-        poetry version ${{ github.event.inputs.next_version }}
-
     - run: poetry build
 
     - name: Create GitHub Release
@@ -48,10 +35,5 @@ jobs:
     - name: Publish to PyPI
       # PyPI trusted publishing (OIDC); the project name comes from pyproject.toml
       uses: pypa/gh-action-pypi-publish@release/v1
-
-    - if: github.event_name == 'workflow_dispatch' && github.event.inputs.next_version != 'skip'
-      run: |
-        git add pyproject.toml
-        git commit -m "Bump version to ${{ github.event.inputs.next_version }}"
-        git tag v${{ github.event.inputs.next_version }}
-        git push --follow-tags
+      with:
+        skip_existing: true
