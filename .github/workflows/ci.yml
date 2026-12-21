@@ -67,7 +67,7 @@ jobs:
 
     - name: Setup librnp
       # Provisioning lives in the reusable setup-librnp action so the
-      # wheels workflow can share it (rnpgp/py-rnp#19 stage 1).
+      # release workflow can share it (rnpgp/py-rnp#19 stage 1).
       uses: ./.github/actions/setup-librnp
       with:
         ref: ${{ matrix.rnp }}
