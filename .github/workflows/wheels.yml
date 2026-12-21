@@ -97,7 +97,7 @@ jobs:
           dnf config-manager --set-enabled crb
           dnf install -y cmake gcc gcc-c++ make git botan3-devel json-c-devel bzip2-devel zlib-devel
           git clone --depth 1 --recurse-submodules --shallow-submodules -b "$LIBRNP_REF" https://github.com/rnpgp/rnp /tmp/rnp
-          cmake -S /tmp/rnp -B /tmp/rnp/build -DBUILD_TESTING=OFF -DENABLE_DOC=OFF -DBUILD_SHARED_LIBS=ON -DCRYPTO_BACKEND=botan3
+          cmake -S /tmp/rnp -B /tmp/rnp/build -DBUILD_TESTING=OFF -DENABLE_DOC=OFF -DBUILD_SHARED_LIBS=ON -DCRYPTO_BACKEND=botan3 -DCMAKE_INSTALL_LIBDIR=lib
           cmake --build /tmp/rnp/build -j "$(nproc)"
           cmake --install /tmp/rnp/build --prefix /io/artifact/usr/local
           cp -a /usr/lib64/libbotan-3.so* /usr/lib64/libjson-c.so* /io/artifact/usr/local/lib/
@@ -114,7 +114,7 @@ jobs:
         sh -euc '
           apk add --no-cache build-base cmake git botan3-dev json-c-dev bzip2-dev zlib-dev linux-headers
           git clone --depth 1 --recurse-submodules --shallow-submodules -b "$LIBRNP_REF" https://github.com/rnpgp/rnp /tmp/rnp
-          cmake -S /tmp/rnp -B /tmp/rnp/build -DBUILD_TESTING=OFF -DENABLE_DOC=OFF -DBUILD_SHARED_LIBS=ON -DCRYPTO_BACKEND=botan3
+          cmake -S /tmp/rnp -B /tmp/rnp/build -DBUILD_TESTING=OFF -DENABLE_DOC=OFF -DBUILD_SHARED_LIBS=ON -DCRYPTO_BACKEND=botan3 -DCMAKE_INSTALL_LIBDIR=lib
           cmake --build /tmp/rnp/build -j "$(nproc)"
           cmake --install /tmp/rnp/build --prefix /io/artifact/usr/local
           cp -a /usr/lib/libbotan-3.so* /usr/lib/libjson-c.so* /io/artifact/usr/local/lib/
