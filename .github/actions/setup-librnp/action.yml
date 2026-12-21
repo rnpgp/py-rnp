@@ -109,12 +109,12 @@ runs:
     - name: Build rnp (Ubuntu/macOS)
       if: runner.os != 'Windows'
       shell: bash
-      run: cmake --build librnp/build
+      run: cmake --build librnp/build --parallel
 
     - name: Build rnp (Windows)
       if: runner.os == 'Windows'
       shell: pwsh
-      run: cmake --build librnp/build --config Release
+      run: cmake --build librnp/build --config Release --parallel
 
     - name: Install rnp (Ubuntu/macOS)
       if: runner.os != 'Windows'
