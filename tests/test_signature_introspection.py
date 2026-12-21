@@ -1,6 +1,8 @@
 import pytest
 import rnp
 
+from helpers import allow_legacy_encryption, allow_sha1_signing
+
 RNP_ERROR_SIGNATURE_INVALID = 0x12000002
 RNP_ERROR_SIG_LBITS_MISMATCH = 0x14000006
 
@@ -13,6 +15,7 @@ SUBPACKET_ISSUER_FPR = 33
 @pytest.fixture
 def rpgp():
     lib = rnp.Rnp()
+    allow_legacy_encryption(lib)
     lib.load_keys(rnp.Input.from_path("tests/data/keyrings/gpg/pubring.gpg"), "GPG")
     lib.load_keys(rnp.Input.from_path("tests/data/keyrings/gpg/secring.gpg"), "GPG")
     return lib
@@ -157,6 +160,7 @@ def test_used_recipient(rpgp, key):
 def test_verify_flags_ignore_sigs_on_decrypt(rpgp, key):
     # SHA1 data signatures are considered insecure by the default security
     # rules, so verification fails unless signature errors are ignored
+    allow_sha1_signing(rpgp)
     message = rpgp.encrypt_and_sign(
         rnp.Input.from_bytes(b"data"), key, key, hashalg="SHA1"
     )

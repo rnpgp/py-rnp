@@ -1,9 +1,12 @@
 import time
 import rnp
 
+from helpers import allow_legacy_encryption
+
 
 def test_op_encrypt():
     rpgp = rnp.Rnp()
+    allow_legacy_encryption(rpgp)
     rpgp.load_keys(rnp.Input.from_path("tests/data/keyrings/gpg/pubring.gpg"), "GPG")
     rpgp.load_keys(rnp.Input.from_path("tests/data/keyrings/gpg/secring.gpg"), "GPG")
     inp = rnp.Input.from_bytes(b"secret data")

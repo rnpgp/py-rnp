@@ -1,10 +1,13 @@
 import pytest
 import rnp
 
+from helpers import allow_legacy_encryption
+
 
 @pytest.fixture
 def rpgp():
     lib = rnp.Rnp()
+    allow_legacy_encryption(lib)
     lib.load_keys(rnp.Input.from_path("tests/data/keyrings/gpg/pubring.gpg"), "GPG")
     lib.load_keys(rnp.Input.from_path("tests/data/keyrings/gpg/secring.gpg"), "GPG")
     return lib
