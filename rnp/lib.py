@@ -87,6 +87,11 @@ RNP_SECURITY_DEFAULT = 2
 RNP_SECURITY_OVERRIDE = 1 << 0
 RNP_SECURITY_VERIFY_KEY = 1 << 1
 RNP_SECURITY_VERIFY_DATA = 1 << 2
+RNP_SECURITY_SIGN_KEY = 1 << 3
+RNP_SECURITY_SIGN_DATA = 1 << 4
+RNP_SECURITY_ENCRYPT = 1 << 5
+RNP_SECURITY_DECRYPT = 1 << 6
+RNP_SECURITY_GENERATE_KEY = 1 << 7
 RNP_SECURITY_REMOVE_ALL = 1 << 16
 
 RNP_ENCRYPT_NOWRAP = 1 << 0
@@ -180,6 +185,9 @@ def _setup(lib):
         "have-rnp-signature-get-expiration": lib.rnp_version()
         > lib.rnp_version_for(0, 15, 2)
         or lib.rnp_version_commit_timestamp() > 1629965914,
+        "have-security-rule-enumeration": hasattr(lib, "rnp_get_security_rule_at")
+        and hasattr(lib, "rnp_get_security_rule_count")
+        and hasattr(lib, "rnp_is_fips_mode_enabled"),
     }
 
     lib.rnp_buffer_destroy.argtypes = [c_void_p]
@@ -515,6 +523,21 @@ def _setup(lib):
         lib.rnp_remove_security_rule,
         [c_void_p, c_char_p, c_char_p, c_uint32, c_uint32, c_uint64, POINTER(c_size_t)],
     )
+    if lib.features["have-security-rule-enumeration"]:
+        define(lib.rnp_get_security_rule_count, [c_void_p, POINTER(c_size_t)])
+        define(
+            lib.rnp_get_security_rule_at,
+            [
+                c_void_p,
+                c_size_t,
+                POINTER(c_char_p),
+                POINTER(c_char_p),
+                POINTER(c_uint32),
+                POINTER(c_uint64),
+                POINTER(c_uint32),
+            ],
+        )
+        define(lib.rnp_is_fips_mode_enabled, [c_void_p, POINTER(c_size_t)])
     define(lib.rnp_set_timestamp, [c_void_p, c_uint64])
     define(lib.rnp_request_password, [c_void_p, c_void_p, c_char_p, POINTER(c_char_p)])
 

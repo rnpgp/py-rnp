@@ -20,6 +20,7 @@ from ctypes import (
 )
 import json
 from .lib import (
+    RnpException,
     _lib,
     _flags,
     _obj,
@@ -37,6 +38,13 @@ from .key import Key
 from .op.sign import Sign
 from .op.verify import Verify
 from .op.encrypt import Encrypt
+
+
+_SECURITY_RULE_TYPES = {
+    "hash": "hash algorithm",
+    "symmetric": "symmetric algorithm",
+    "public-key": "public key algorithm",
+}
 
 
 class Rnp:
@@ -510,6 +518,67 @@ class Rnp:
             byref(removed),
         )
         return removed.value
+
+    def _check_security_rule_enumeration(self):
+        if not _lib.features["have-security-rule-enumeration"]:
+            raise RnpException(
+                "security-rule enumeration requires librnp 0.19.0 or newer"
+            )
+
+    def security_rule_count(self):
+        """Number of rules in the security profile, including default rules."""
+        self._check_security_rule_enumeration()
+        count = c_size_t()
+        _lib.rnp_get_security_rule_count(self._obj, byref(count))
+        return count.value
+
+    def security_rule_at(self, index):
+        """Return the rule at `index` in the security profile.
+
+        The returned dict has the keys `type` (the feature-type string accepted
+        by add_security_rule), `name`, `level`, `from` and `flags`.
+        """
+        self._check_security_rule_enumeration()
+        try:
+            ptype = pointer(c_char_p())
+            pname = pointer(c_char_p())
+            level = c_uint32()
+            from_time = c_uint64()
+            flags = c_uint32()
+            _lib.rnp_get_security_rule_at(
+                self._obj,
+                index,
+                ptype,
+                pname,
+                byref(level),
+                byref(from_time),
+                byref(flags),
+            )
+            rule_type = ptype.contents.value.decode("ascii")
+            return {
+                "type": _SECURITY_RULE_TYPES.get(rule_type, rule_type),
+                "name": pname.contents.value.decode("utf-8"),
+                "level": level.value,
+                "from": from_time.value,
+                "flags": flags.value,
+            }
+        finally:
+            _lib.rnp_buffer_destroy(ptype.contents)
+            _lib.rnp_buffer_destroy(pname.contents)
+
+    def security_rules(self):
+        """List all rules in the security profile, default rules included."""
+        return [
+            self.security_rule_at(index) for index in range(self.security_rule_count())
+        ]
+
+    def is_fips_mode_enabled(self):
+        """Whether librnp was built with FIPS-compliant defaults
+        (ENABLE_FIPS_MODE=On). Reflects the compile-time build switch only."""
+        self._check_security_rule_enumeration()
+        enabled = c_size_t()
+        _lib.rnp_is_fips_mode_enabled(self._obj, byref(enabled))
+        return bool(enabled.value)
 
     def set_timestamp(self, timestamp):
         """Override the timestamp used in all operations instead of the system
