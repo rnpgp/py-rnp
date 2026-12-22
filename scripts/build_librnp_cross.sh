@@ -25,6 +25,9 @@ botan_cpu="$4"
 cmake_processor="$5"
 rnp_src="$6"
 out_tarball="$7"
+if [[ "$out_tarball" != /* ]]; then
+  out_tarball="$PWD/$out_tarball"
+fi
 
 BOTAN_VERSION="3.14.1"
 BOTAN_SHA256="5b85cba0f014d344eb8e9919aee0a3bdc31e16acb05816410025be9bee1e0930"
