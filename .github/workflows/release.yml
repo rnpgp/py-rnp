@@ -394,6 +394,7 @@ jobs:
       run: |
         set -euo pipefail
         for arch in arm64 x86_64; do
+          mkdir -p "librnp-artifacts/$arch"
           tar xzf "librnp-artifacts/librnp-macos-$arch/librnp-macos-$arch.tar.gz" -C "librnp-artifacts/$arch"
           install_name_tool -change /usr/local/lib/libbotan-3.14.dylib \
             '@loader_path/.dylibs/libbotan-3.14.dylib' \
