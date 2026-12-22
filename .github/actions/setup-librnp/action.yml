@@ -24,6 +24,14 @@ inputs:
     description: 'macOS: build Botan from source instead of installing it with Homebrew'
     required: false
     default: 'false'
+  windows_triplet:
+    description: 'Windows: vcpkg triplet to build against (x64-windows, x86-windows, arm64-windows)'
+    required: false
+    default: 'x64-windows'
+  cmake_arch:
+    description: 'Windows: CMake -A architecture for librnp (x64, Win32, ARM64)'
+    required: false
+    default: 'x64'
 runs:
   using: 'composite'
   steps:
@@ -74,7 +82,7 @@ runs:
       # MSVC (GETOPT_LIBRARY/DIRENT_INCLUDE_DIR), the same set rnp's own
       # windows-native CI installs.
       shell: pwsh
-      run: vcpkg install botan json-c bzip2 zlib getopt dirent --triplet x64-windows
+      run: vcpkg install botan json-c bzip2 zlib getopt dirent --triplet ${{ inputs.windows_triplet }}
 
     # NOTE: the checkout path must NOT be 'rnp' — that is py-rnp's own Python
     # package directory, and actions/checkout would wipe its contents and
@@ -109,8 +117,9 @@ runs:
       shell: pwsh
       run: >
         cmake -B librnp/build
+        -A ${{ inputs.cmake_arch }}
         "-DCMAKE_TOOLCHAIN_FILE=$env:VCPKG_INSTALLATION_ROOT/scripts/buildsystems/vcpkg.cmake"
-        -DVCPKG_TARGET_TRIPLET=x64-windows
+        -DVCPKG_TARGET_TRIPLET=${{ inputs.windows_triplet }}
         -DBUILD_TESTING=OFF -DENABLE_DOC=OFF -DBUILD_SHARED_LIBS=ON
         -DCRYPTO_BACKEND=botan3
         librnp

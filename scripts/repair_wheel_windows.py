@@ -10,9 +10,11 @@ py3-none-any to py3-none-win_amd64.
 ctypes.CDLL on Windows loads the DLL with LOAD_WITH_ALTERED_SEARCH_PATH,
 which resolves the dependency DLLs from the directory of rnp.dll itself.
 
-Usage: repair_wheel_windows.py <wheel> <dest_dir>
+Usage: repair_wheel_windows.py <wheel> <dest_dir> [platform_tag]
 Environment: RNP_DLL_DIR - directory containing the librnp artifact zip
              (as produced by the release.yml 'librnp' job).
+             platform_tag defaults to win_amd64; win32 and win_arm64 are
+             produced by the corresponding release matrix legs.
 """
 
 import base64
@@ -25,7 +27,6 @@ import sys
 import zipfile
 from pathlib import Path
 
-PLATFORM_TAG = "py3-none-win_amd64"
 PACKAGE_DIR = "rnp"
 
 
@@ -63,11 +64,12 @@ def _update_record(record: bytes, updates: dict[str, bytes]) -> bytes:
 
 
 def main() -> int:
-    if len(sys.argv) != 3:
+    if len(sys.argv) not in (3, 4):
         print(__doc__)
         return 2
     wheel = Path(sys.argv[1])
     dest_dir = Path(sys.argv[2])
+    platform_tag = sys.argv[3] if len(sys.argv) == 4 else "win_amd64"
     dll_dir = Path(os.environ["RNP_DLL_DIR"])
 
     all_dlls = _collect_dlls(dll_dir)
@@ -80,17 +82,18 @@ def main() -> int:
     if len(parts) != 5:
         print(f"error: unexpected wheel name {wheel.name}", file=sys.stderr)
         return 1
-    out_name = "-".join(parts[:2] + PLATFORM_TAG.split("-")) + ".whl"
+    wheel_tag = f"{parts[2]}-{parts[3]}-{platform_tag}"
+    out_name = f"{parts[0]}-{parts[1]}-{wheel_tag}.whl"
     dest_dir.mkdir(parents=True, exist_ok=True)
     out_path = dest_dir / out_name
 
-    wheel_tag = f"Tag: {PLATFORM_TAG}".encode()
+    wheel_tag_line = f"Tag: {wheel_tag}".encode()
     with zipfile.ZipFile(wheel) as src:
         names = src.namelist()
         wheel_entry = next(n for n in names if n.endswith(".dist-info/WHEEL"))
         record_entry = next(n for n in names if n.endswith(".dist-info/RECORD"))
         wheel_data = src.read(wheel_entry)
-        wheel_data = re.sub(rb"Tag: [^\r\n]*", wheel_tag, wheel_data)
+        wheel_data = re.sub(rb"Tag: [^\r\n]*", wheel_tag_line, wheel_data)
         wheel_data = re.sub(
             rb"Root-Is-Purelib: [^\r\n]*",
             b"Root-Is-Purelib: false",
