@@ -12,9 +12,13 @@ which resolves the dependency DLLs from the directory of rnp.dll itself.
 
 Usage: repair_wheel_windows.py <wheel> <dest_dir>
 Environment: RNP_DLL_DIR - directory containing the librnp artifact zip
-             (as produced by the wheels.yml 'librnp' job).
+             (as produced by the release.yml 'librnp' job).
 """
 
+import base64
+import csv
+import hashlib
+import io
 import os
 import re
 import sys
@@ -35,6 +39,27 @@ def _collect_dlls(dll_dir: Path) -> list[Path]:
         with zipfile.ZipFile(zip_path) as archive:
             archive.extractall(extracted)
     return sorted(p for p in extracted.rglob("*.dll") if p.is_file())
+
+
+def _sha256(data: bytes) -> str:
+    digest = base64.urlsafe_b64encode(hashlib.sha256(data).digest()).rstrip(b"=")
+    return "sha256=" + digest.decode()
+
+
+def _update_record(record: bytes, updates: dict[str, bytes]) -> bytes:
+    rows = list(csv.reader(io.StringIO(record.decode())))
+    present = set()
+    for row in rows:
+        if row and row[0] in updates:
+            data = updates[row[0]]
+            row[:] = [row[0], _sha256(data), str(len(data))]
+            present.add(row[0])
+    for path, data in updates.items():
+        if path not in present:
+            rows.append([path, _sha256(data), str(len(data))])
+    out = io.StringIO()
+    csv.writer(out, lineterminator="\n").writerows(rows)
+    return out.getvalue().encode()
 
 
 def main() -> int:
@@ -60,21 +85,33 @@ def main() -> int:
     out_path = dest_dir / out_name
 
     wheel_tag = f"Tag: {PLATFORM_TAG}".encode()
-    with zipfile.ZipFile(wheel) as src, zipfile.ZipFile(
-        out_path, "w", zipfile.ZIP_DEFLATED
-    ) as dst:
-        for info in src.infolist():
-            data = src.read(info.filename)
-            if info.filename.endswith(".dist-info/WHEEL"):
-                data = re.sub(rb"Tag: [^\r\n]*", wheel_tag, data)
-                data = re.sub(
-                    rb"Root-Is-Purelib: [^\r\n]*",
-                    b"Root-Is-Purelib: false",
-                    data,
-                )
-            dst.writestr(info, data)
+    with zipfile.ZipFile(wheel) as src:
+        names = src.namelist()
+        wheel_entry = next(n for n in names if n.endswith(".dist-info/WHEEL"))
+        record_entry = next(n for n in names if n.endswith(".dist-info/RECORD"))
+        wheel_data = src.read(wheel_entry)
+        wheel_data = re.sub(rb"Tag: [^\r\n]*", wheel_tag, wheel_data)
+        wheel_data = re.sub(
+            rb"Root-Is-Purelib: [^\r\n]*",
+            b"Root-Is-Purelib: false",
+            wheel_data,
+        )
+        updates = {wheel_entry: wheel_data}
         for dll_filename, dll in sorted(dlls_by_name.items()):
-            dst.write(dll, f"{PACKAGE_DIR}/{dll_filename}")
+            updates[f"{PACKAGE_DIR}/{dll_filename}"] = dll.read_bytes()
+        record_data = _update_record(src.read(record_entry), updates)
+
+        with zipfile.ZipFile(out_path, "w", zipfile.ZIP_DEFLATED) as dst:
+            for info in src.infolist():
+                if info.filename == wheel_entry:
+                    data = wheel_data
+                elif info.filename == record_entry:
+                    data = record_data
+                else:
+                    data = src.read(info.filename)
+                dst.writestr(info, data)
+            for dll_filename, dll in sorted(dlls_by_name.items()):
+                dst.write(dll, f"{PACKAGE_DIR}/{dll_filename}")
 
     print(f"repaired wheel: {out_path}")
     return 0
