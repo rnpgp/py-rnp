@@ -378,4 +378,4 @@ jobs:
       with:
         packages-dir: publish
         skip-existing: true
-        repository-url: ${{ github.event.inputs.dry_run == 'true' && 'https://test.pypi.org/legacy/' || 'https://pypi.org/pypi/' }}
+        repository-url: ${{ github.event.inputs.dry_run == 'true' && 'https://test.pypi.org/legacy/' || 'https://upload.pypi.org/legacy/' }}
