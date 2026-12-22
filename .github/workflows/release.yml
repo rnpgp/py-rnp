@@ -150,18 +150,21 @@ jobs:
           # musllinux_1_2 - Alpine 3.20 containers.
           - name: musllinux-x86_64
             builder: alpine
+            botan_cpu: x86_64
             platform: musllinux_1_2_x86_64
             alpine_platform: linux/amd64
             test_image: quay.io/pypa/musllinux_1_2_x86_64
             test_platform: linux/amd64
           - name: musllinux-i686
             builder: alpine
+            botan_cpu: i686
             platform: musllinux_1_2_i686
             alpine_platform: linux/386
             test_image: quay.io/pypa/musllinux_1_2_i686
             test_platform: linux/386
           - name: musllinux-aarch64
             builder: alpine
+            botan_cpu: aarch64
             runs-on: ubuntu-24.04-arm
             platform: musllinux_1_2_aarch64
             alpine_platform: linux/arm64
@@ -169,6 +172,7 @@ jobs:
             test_platform: linux/arm64
           - name: musllinux-armv7l
             builder: alpine
+            botan_cpu: armv7
             platform: musllinux_1_2_armv7l
             alpine_platform: linux/arm/v7
             test_image: quay.io/pypa/musllinux_1_2_armv7l
@@ -250,7 +254,7 @@ jobs:
           echo "5b85cba0f014d344eb8e9919aee0a3bdc31e16acb05816410025be9bee1e0930  /tmp/Botan-3.14.1.tar.xz" | sha256sum -c -
           tar -xJf /tmp/Botan-3.14.1.tar.xz -C /tmp
           cd /tmp/Botan-3.14.1
-          python3 configure.py --prefix=/io/artifact/usr/local --build-targets=shared --without-documentation --no-install-python-module --with-zlib --with-bzip2 --minimized-build --enable-modules="$(tr "\n" "," < /tmp/rnp/ci/botan3-pqc-modules | sed "s/,$//")"
+          python3 configure.py --prefix=/io/artifact/usr/local --cc=gcc --cpu=${{ matrix.botan_cpu }} --os=linux --build-targets=shared --without-documentation --no-install-python-module --with-zlib --with-bzip2 --minimized-build --enable-modules="$(tr "\n" "," < /tmp/rnp/ci/botan3-pqc-modules | sed "s/,$//")"
           make -j "$(nproc)"
           make install
           cmake -S /tmp/rnp -B /tmp/rnp/build -DBUILD_TESTING=OFF -DENABLE_DOC=OFF -DBUILD_SHARED_LIBS=ON -DCRYPTO_BACKEND=botan3 -DBOTAN_ROOT_DIR=/io/artifact/usr/local -DCMAKE_INSTALL_LIBDIR=lib
