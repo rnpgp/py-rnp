@@ -54,7 +54,7 @@ case "$builder" in
     } > "$work/wrappers/cxx"
     ar_cmd="ar"
     ranlib_cmd="ranlib"
-    link_flags="-Wl,-s"
+    link_flags="-Wl,--no-undefined -Wl,-s"
     botan_cc="clang"
     ;;
   conda)
@@ -72,7 +72,7 @@ case "$builder" in
     } > "$work/wrappers/cxx"
     ar_cmd="${cross_prefix}-ar"
     ranlib_cmd="${cross_prefix}-ranlib"
-    link_flags="-Wl,-s -static-libstdc++ -static-libgcc"
+    link_flags="-Wl,--no-undefined -Wl,-s -static-libstdc++ -static-libgcc"
     botan_cc="gcc"
     # glibc 2.17 has the getrandom syscall (SYS_getrandom) but not the
     # <sys/random.h> wrapper header Botan includes unconditionally on Linux.
@@ -149,10 +149,12 @@ set(CMAKE_FIND_ROOT_PATH_MODE_INCLUDE ONLY)
 set(CMAKE_FIND_ROOT_PATH_MODE_PACKAGE ONLY)
 TOOLCHAIN
 
+# glibc 2.17 keeps pthread/dl/rt in separate libraries (until 2.34).
 cmake -S "$rnp_src" -B "$work/rnp-build" \
   -DCMAKE_TOOLCHAIN_FILE="$work/toolchain.cmake" \
   -DCMAKE_BUILD_TYPE=Release \
   -DCMAKE_SHARED_LINKER_FLAGS_RELEASE="$link_flags" \
+  -DCMAKE_CXX_STANDARD_LIBRARIES="-lpthread -ldl -lrt" \
   -DBUILD_TESTING=OFF \
   -DENABLE_DOC=OFF \
   -DBUILD_SHARED_LIBS=ON \
