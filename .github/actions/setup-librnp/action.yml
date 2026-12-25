@@ -115,11 +115,15 @@ runs:
     - name: Configure rnp (Windows)
       if: runner.os == 'Windows'
       shell: pwsh
+      # librnp <= v0.19.0-rc.2 builds rnpsop without the vcpkg dirent include
+      # directory; pass it globally until the pinned ref carries the rnpsop
+      # CMake fix.
       run: >
         cmake -B librnp/build
         -A ${{ inputs.cmake_arch }}
         "-DCMAKE_TOOLCHAIN_FILE=$env:VCPKG_INSTALLATION_ROOT/scripts/buildsystems/vcpkg.cmake"
         -DVCPKG_TARGET_TRIPLET=${{ inputs.windows_triplet }}
+        "-DCMAKE_CXX_FLAGS=/I$($env:VCPKG_INSTALLATION_ROOT.Replace('\','/'))/installed/${{ inputs.windows_triplet }}/include"
         -DBUILD_TESTING=OFF -DENABLE_DOC=OFF -DBUILD_SHARED_LIBS=ON
         -DCRYPTO_BACKEND=botan3
         librnp
