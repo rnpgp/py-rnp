@@ -5,7 +5,14 @@ name: release
 # - one platform wheel per OS/ABI (py3-none-<platform>) bundling librnp and
 #   its dependencies.
 #
-# Platform matrix ("like semalume"):
+# Platform matrix ("like semalume") - one py3-none-<platform> wheel per
+# OS/ABI. The wheels are pure Python plus a bundled librnp, so a single wheel
+# per platform serves every supported interpreter (CPython 3.10 - 3.15,
+# including the free-threaded 3.13t / 3.14t / 3.15t builds, which install
+# py3-none-* wheels unchanged).
+#
+# In scope (the cibuildwheel 3.4 platform list, minus the entries excluded
+# below):
 # - macOS: universal2 (arm64 + x86_64 in one wheel); librnp is built per arch
 #   with a macOS 11 deployment target and merged with lipo.
 # - Linux manylinux2014 (glibc 2.17): x86_64, i686, aarch64, armv7l,
@@ -17,13 +24,26 @@ name: release
 #   libc as an external dependency. Tested inside the matching pypa
 #   manylinux2014 image (manylinux_2_31_armv7l stands in for the missing
 #   manylinux2014_armv7l image; a 2.17 binary runs there).
-# - Linux musllinux_1_2: x86_64, i686, aarch64, armv7l - built in Alpine 3.20
-#   containers (i686/armv7l run under QEMU binfmt); auditwheel bundles Botan
-#   and bzip2 into the wheel. Tested in the matching pypa musllinux image.
+# - Linux musllinux_1_2: x86_64, i686, aarch64, armv7l, ppc64le, s390x - built
+#   in Alpine 3.20 containers (aarch64 on an arm64 runner, the rest under QEMU
+#   binfmt); auditwheel bundles Botan and bzip2 into the wheel. Tested in the
+#   matching pypa musllinux image.
 # - Windows: win32, win_amd64, win_arm64 - vcpkg builds librnp per triplet
 #   (x86-windows, x64-windows, arm64-windows on the matching runners);
 #   rnp.dll plus its dependency DLLs are copied next to the ctypes loader
 #   target (scripts/repair_wheel_windows.py).
+#
+# Deliberately not built (see README.adoc for the full rationale):
+# - riscv64, glibc: pypa's only riscv64 image is manylinux_2_39, so it cannot
+#   ride the glibc 2.17 legs and would need its own sysroot/tag.
+# - riscv64, musl: the Alpine legs compile Botan inside the target container,
+#   which for riscv64 means all of Botan under qemu-riscv64.
+# - manylinux_2_28/manylinux_2_34: the manylinux2014 (glibc 2.17) wheels
+#   already install on every newer glibc, so extra tags would only duplicate
+#   them.
+# - per-arch macOS wheels: universal2 carries both slices.
+# - Android, iOS and pyodide/wasm: no way to load a native librnp there the
+#   way the ctypes binding does.
 #
 # Publishing:
 # - Tag pushes create the GitHub release and publish everything to PyPI
@@ -43,7 +63,7 @@ on:
       librnp_ref:
         description: 'librnp git ref to build against (tag, branch or SHA)'
         required: false
-        default: 'v0.19.0-rc.1'
+        default: 'v0.19.0-rc.2'
 
 permissions:
   contents: read
@@ -55,7 +75,7 @@ concurrency:
 env:
   # Keep the librnp ref pinned for reproducible wheels; mirrors the pinned
   # ref in ci.yml's test matrix.
-  LIBRNP_REF: ${{ github.event.inputs.librnp_ref || 'v0.19.0-rc.1' }}
+  LIBRNP_REF: ${{ github.event.inputs.librnp_ref || 'v0.19.0-rc.2' }}
   ZIG_VERSION: '0.16.0'
   ZIG_SHA256: '70e49664a74374b48b51e6f3fdfbf437f6395d42509050588bd49abe52ba3d00'
 
@@ -89,7 +109,10 @@ jobs:
   linux:
     name: wheel (${{ matrix.name }})
     runs-on: ${{ matrix.runs-on || 'ubuntu-latest' }}
-    timeout-minutes: 180
+    # The default budget covers the zig/conda cross-builds and the emulated
+    # x86/arm Alpine builds; the qemu-ppc64le/qemu-s390x Alpine builds compile
+    # all of Botan under TCG and ask for more (matrix.timeout).
+    timeout-minutes: ${{ matrix.timeout || 180 }}
     strategy:
       fail-fast: false
       matrix:
@@ -177,6 +200,24 @@ jobs:
             alpine_platform: linux/arm/v7
             test_image: quay.io/pypa/musllinux_1_2_armv7l
             test_platform: linux/arm/v7
+          # ppc64le and s390x have no native GitHub runners, so Botan is
+          # compiled under qemu-ppc64le/qemu-s390x; they get a longer budget.
+          - name: musllinux-ppc64le
+            builder: alpine
+            botan_cpu: ppc64le
+            platform: musllinux_1_2_ppc64le
+            alpine_platform: linux/ppc64le
+            test_image: quay.io/pypa/musllinux_1_2_ppc64le
+            test_platform: linux/ppc64le
+            timeout: 300
+          - name: musllinux-s390x
+            builder: alpine
+            botan_cpu: s390x
+            platform: musllinux_1_2_s390x
+            alpine_platform: linux/s390x
+            test_image: quay.io/pypa/musllinux_1_2_s390x
+            test_platform: linux/s390x
+            timeout: 300
     steps:
     - name: Checkout py-rnp
       uses: actions/checkout@v7
