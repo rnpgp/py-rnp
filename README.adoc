@@ -110,12 +110,27 @@ tested and no separate interpreter-specific wheels are built.
 === Reproducing a wheel build
 
 The whole matrix lives in `.github/workflows/release.yml`. A dispatch with
-the default `dry_run=true` builds every wheel and publishes them to TestPyPI
-instead of PyPI, and skips the GitHub release:
+the defaults builds every wheel and uploads the artifacts, and publishes
+nothing: the `publish` job is skipped, so there is no GitHub release and no
+PyPI/TestPyPI upload:
 
 ....
-gh workflow run release.yml -f dry_run=true -f librnp_ref=v0.19.0-rc.2
+gh workflow run release.yml -f librnp_ref=v0.19.0-rc.2
 ....
+
+Publishing from a dispatch is opt-in via `publish=true`, and `dry_run` then
+selects the index - TestPyPI while it is left at its default, PyPI with
+`dry_run=false`:
+
+....
+# TestPyPI dry run
+gh workflow run release.yml -f publish=true -f librnp_ref=v0.19.0-rc.2
+# PyPI, still without a GitHub release (the ref is not a tag)
+gh workflow run release.yml -f publish=true -f dry_run=false -f librnp_ref=v0.19.0-rc.2
+....
+
+A tag push (`v*`) takes no inputs: it builds everything, creates the GitHub
+release and publishes to PyPI.
 
 `librnp_ref` accepts any rnpgp/rnp git ref (tag, branch or SHA) and is the
 single pin for the bundled library; dropping the input builds the pinned

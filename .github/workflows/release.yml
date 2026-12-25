@@ -45,19 +45,28 @@ name: release
 # - Android, iOS and pyodide/wasm: no way to load a native librnp there the
 #   way the ctypes binding does.
 #
-# Publishing:
-# - Tag pushes create the GitHub release and publish everything to PyPI
-#   through the project's trusted publisher for release.yml.
-# - workflow_dispatch with dry_run=true publishes to TestPyPI instead and
-#   skips the GitHub release.
+# Publishing - three modes, all driving the same build legs:
+# - Tag push (v*): builds everything, creates the GitHub release and
+#   publishes to PyPI through the project's trusted publisher for release.yml.
+# - workflow_dispatch with publish=false (the default): builds every wheel and
+#   uploads the artifacts, and the publish job is skipped entirely, so nothing
+#   leaves the run - no GitHub release, no PyPI/TestPyPI upload, and no
+#   write/OIDC permissions requested. This is the "build only" mode.
+# - workflow_dispatch with publish=true: no GitHub release (the ref is not a
+#   tag), and the dry_run input picks the index - dry_run=true (the default)
+#   publishes to TestPyPI, dry_run=false publishes to PyPI.
 
 on:
   push:
     tags: [ 'v*' ]
   workflow_dispatch:
     inputs:
+      publish:
+        description: 'Publish the built wheels (false = build and upload artifacts only)'
+        type: boolean
+        default: false
       dry_run:
-        description: 'Publish to TestPyPI instead of PyPI'
+        description: 'Publish to TestPyPI instead of PyPI (only when publish is true)'
         type: boolean
         default: true
       librnp_ref:
@@ -581,6 +590,12 @@ jobs:
   publish:
     name: publish
     needs: [deploy, linux, macos-universal2, macos-universal2-x86_64-smoke, windows]
+    # A build-only dispatch (publish=false, the default) stops before this job,
+    # so the external release/upload steps do not run and the job does not ask
+    # for the write/OIDC permissions below. A release tag push always
+    # publishes; a dispatch publishes only when publish=true (dry_run then
+    # picks TestPyPI vs PyPI).
+    if: (github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v')) || inputs.publish
     runs-on: ubuntu-latest
     permissions:
       contents: write
