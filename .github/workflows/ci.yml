@@ -49,7 +49,7 @@ jobs:
         if [ "${{ github.event.client_payload }}" != "" ]; then
           echo "matrix=[ '${{ github.event.client_payload.tag }}' ]" >> $GITHUB_OUTPUT;
         else
-          echo "matrix=[ 'v0.19.0-rc.1', '' ]" >> $GITHUB_OUTPUT;
+          echo "matrix=[ 'v0.19.0-rc.2', '' ]" >> $GITHUB_OUTPUT;
         fi
   build-and-test:
     needs: prepare
@@ -57,7 +57,19 @@ jobs:
       fail-fast: false
       matrix:
         os: [ ubuntu-latest, macos-latest ]
-        python: [ { ver: '3.10', env: 'py310' }, { ver: '3.11', env: 'py311' }, { ver: '3.12', env: 'py312' }, { ver: '3.13', env: 'py313' } ]
+        # Every interpreter the released wheels support: they are py3-none-*,
+        # so one wheel per platform serves them all. py314t is the
+        # free-threaded (no-GIL) build - ctypes and this binding work there
+        # unchanged, and py3-none-* wheels install on it.
+        python: [
+          { ver: '3.10', env: 'py310' },
+          { ver: '3.11', env: 'py311' },
+          { ver: '3.12', env: 'py312' },
+          { ver: '3.13', env: 'py313' },
+          { ver: '3.14', env: 'py314' },
+          { ver: '3.15', env: 'py315' },
+          { ver: '3.14t', env: 'py314t' },
+        ]
         rnp: ${{ fromJson(needs.prepare.outputs.matrix) }}
 
     runs-on: ${{ matrix.os }}

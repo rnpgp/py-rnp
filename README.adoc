@@ -15,3 +15,132 @@ https://nvd.nist.gov/vuln/detail/CVE-2025-13470[CVE-2025-13470], which
 caused PKESK session keys to be generated without cryptographically random
 values. Earlier releases are unsupported (0.17.x also misbehaves in the
 key-lifetime API).
+
+== Wheels
+
+`rnp-py` is a pure-Python `ctypes` binding, so it needs no
+interpreter-specific compilation. Two kinds of wheel are published:
+
+* a pure `py3-none-any` wheel, which uses whatever librnp the system loader
+  finds (`ctypes.util.find_library`, or `$LIBRNP_PATH`);
+* one `py3-none-<platform>` wheel per platform, which bundles librnp together
+  with every non-system dependency it needs (Botan, zlib and bzip2) and
+  loads it from inside the package.
+
+Because a platform wheel is pure Python plus a bundled library, a single wheel
+per platform serves every supported interpreter: CPython 3.10 through 3.15,
+including the free-threaded (no-GIL) builds, which install `py3-none-*` wheels
+unchanged.
+
+The bundled librnp is pinned to one git ref per release, currently
+`v0.19.0-rc.2`, and that same pin drives the test matrix in
+`.github/workflows/ci.yml`.
+
+=== Published platform wheels
+
+[cols="1,1,3"]
+|===
+| Platform tag | Architectures | How librnp is built
+
+| `manylinux2014_*` (glibc 2.17)
+| `x86_64`, `i686`, `aarch64`, `armv7l`, `ppc64le`, `s390x`
+| Cross-compiled on one x86_64 runner with zig (bundled clang + libc++),
+which targets glibc 2.17 directly. `ppc64le` uses conda-forge's gcc
+cross-toolchain with a 2.17 sysroot instead, because zig's bundled glibc
+starts at 2.19 there. Botan, zlib and bzip2 are PIC static archives linked
+into `librnp.so`, so only the target libc is left as an external dependency.
+
+| `musllinux_1_2_*`
+| `x86_64`, `i686`, `aarch64`, `armv7l`, `ppc64le`, `s390x`
+| Built inside `alpine:3.20` containers of the target architecture (the
+`aarch64` leg on an arm64 runner; the others under QEMU `binfmt`).
+`auditwheel` vendors Botan and bzip2 into the wheel.
+
+| `macosx_11_0_universal2`
+| `arm64` + `x86_64` in one wheel
+| Each slice is built on its runner with a macOS 11 deployment target, Botan
+is built from source (Homebrew bottles target a newer macOS), and the
+slices are merged with `lipo`.
+
+| `win32`, `win_amd64`, `win_arm64`
+| one wheel per architecture
+| vcpkg builds librnp for the matching triplet; `rnp.dll` and its dependency
+DLLs are copied next to the loader target by `scripts/repair_wheel_windows.py`.
+|===
+
+Every leg installs its wheel in a clean target runtime (the matching pypa
+image, or the native Python of the runner) and checks that `import rnp` and
+`rnp.version_string()` work, with no librnp on the loader path.
+
+=== Not published, and why
+
+[cols="1,3"]
+|===
+| Target | Reason
+
+| `riscv64` (manylinux)
+| pypa's only riscv64 image is `manylinux_2_39`, so riscv64 cannot ride the
+glibc 2.17 legs above; it needs its own 2.39 sysroot, zig target and
+platform tag. Left out of this matrix rather than mixed into the 2.17 set.
+librnp itself covers riscv64 in its cross-arch CI, so adding the leg later is
+a matrix change only.
+
+| `riscv64` (musllinux)
+| Buildable in principle (`alpine:3.20` does publish riscv64), but the musl
+legs compile Botan inside the target container, and for riscv64 that means
+all of Botan under `qemu-riscv64`, with no native runner to fall back on.
+
+| `manylinux_2_28`, `manylinux_2_34`
+| The `manylinux2014` (glibc 2.17) wheels already install on every newer
+glibc, so the extra tags would only duplicate them.
+
+| Per-architecture macOS wheels
+| `macosx_11_0_universal2` carries both slices.
+
+| Android, iOS, pyodide/wasm
+| cibuildwheel lists them, but the binding loads a native librnp with
+`ctypes`; there is no supported way to ship and `dlopen` one on those
+targets.
+
+| PyPy / GraalPy
+| The wheels are `py3-none-*`, so they install there too, but only CPython is
+tested and no separate interpreter-specific wheels are built.
+|===
+
+=== Reproducing a wheel build
+
+The whole matrix lives in `.github/workflows/release.yml`. A dispatch with
+the default `dry_run=true` builds every wheel and publishes them to TestPyPI
+instead of PyPI, and skips the GitHub release:
+
+....
+gh workflow run release.yml -f dry_run=true -f librnp_ref=v0.19.0-rc.2
+....
+
+`librnp_ref` accepts any rnpgp/rnp git ref (tag, branch or SHA) and is the
+single pin for the bundled library; dropping the input builds the pinned
+default.
+
+A single leg can be run locally with the same scripts the workflow uses.
+For macOS, point the bundled librnp at the vendored Botan first, then
+assemble (this is what the workflow does before its `lipo` merge):
+
+....
+install_name_tool -change /usr/local/lib/libbotan-3.14.dylib \
+    '@loader_path/.dylibs/libbotan-3.14.dylib' librnp.dylib
+python -m build --wheel --outdir dist
+python scripts/assemble_wheel.py dist/*.whl wheelhouse macosx_11_0_arm64 \
+    "rnp/librnp.dylib=$PWD/librnp.dylib" \
+    "rnp/.dylibs/libbotan-3.14.dylib=/usr/local/lib/libbotan-3.14.dylib"
+python -m pip install wheelhouse/*.whl && python -c "import rnp; print(rnp.version_string())"
+....
+
+For Linux, cross-build librnp first and assemble the result the same way
+(`rnp/librnp.so=librnp-extract/usr/local/lib/librnp.so`); the musl legs
+instead copy `librnp.so` into `rnp/` and let `auditwheel repair` vendor the
+rest.
+
+....
+scripts/build_librnp_cross.sh zig manylinux2014_aarch64 aarch64-linux-gnu.2.17 \
+    aarch64 aarch64 ../rnp librnp-aarch64.tar.gz
+....
