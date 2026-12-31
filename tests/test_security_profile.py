@@ -4,6 +4,18 @@ import pytest
 
 import rnp
 
+# Feature types of the security rules: the three types accepted by
+# add_security_rule(), and the read-only s2k, integrity and aead rule types
+# that newer librnp releases list as well.
+SECURITY_RULE_TYPES = (
+    "hash algorithm",
+    "symmetric algorithm",
+    "public key algorithm",
+    "s2k",
+    "integrity",
+    "aead",
+)
+
 
 @pytest.fixture
 def rpgp():
@@ -99,11 +111,7 @@ def test_security_rule_enumeration(rpgp):
     assert len(rules) == count
     for index, rule in enumerate(rules):
         assert rpgp.security_rule_at(index) == rule
-        assert rule["type"] in (
-            "hash algorithm",
-            "symmetric algorithm",
-            "public key algorithm",
-        )
+        assert rule["type"] in SECURITY_RULE_TYPES
         assert rule["name"]
     assert any(
         rule["type"] == "hash algorithm"

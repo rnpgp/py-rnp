@@ -73,3 +73,24 @@ def test_simple_symmetric_encrypt_multiple():
 
     rpgp.set_password_provider(lambda key, reason: "pass2")
     assert rpgp.decrypt(rnp.Input.from_bytes(encrypted)) == plaintext
+
+
+@pytest.mark.skipif(
+    not rnp.supports("aead algorithm", "GCM"),
+    reason="the crypto backend does not support the GCM AEAD algorithm",
+)
+def test_simple_symmetric_encrypt_gcm():
+    rpgp = rnp.Rnp()
+    plaintext = b"secret data"
+    encrypted = rpgp.symmetric_encrypt(
+        rnp.Input.from_bytes(plaintext), "pass", aead="GCM"
+    )
+    # AEAD algorithm 3 is GCM
+    packets = rnp.parse(rnp.Input.from_bytes(encrypted))
+    assert packets[0]["version"] == 5
+    assert packets[0]["aead algorithm"] == 3
+    assert packets[1]["header"]["tag.str"] == "AEAD Encrypted Data Packet"
+    assert packets[1]["aead algorithm"] == 3
+
+    rpgp.set_password_provider(lambda key, reason: "pass")
+    assert rpgp.decrypt(rnp.Input.from_bytes(encrypted)) == plaintext

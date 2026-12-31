@@ -6,6 +6,8 @@ from helpers import allow_legacy_encryption
 
 import rnp
 
+RNP_ERROR_NOT_SUPPORTED = 0x10000004
+
 
 @pytest.fixture
 def rpgp():
@@ -59,7 +61,18 @@ def test_generate_request_password():
     op = rnp.Generate.start(rpgp, "RSA")
     op.bits = 2048
     op.uid = "gen-request@test"
-    op.request_password = True
+    try:
+        op.request_password = True
+    except rnp.RnpException as exc:
+        # Newer librnp deprecates requesting the password provider for a new
+        # key's protection: the call returns RNP_ERROR_NOT_SUPPORTED and
+        # execution must fail instead of silently generating an unprotected
+        # key.
+        assert exc.error_code() == RNP_ERROR_NOT_SUPPORTED
+        with pytest.raises(rnp.RnpException) as finish_exc:
+            op.finish()
+        assert finish_exc.value.error_code() == RNP_ERROR_NOT_SUPPORTED
+        return
     assert op.request_password
     key = op.finish()
     assert key.is_protected()

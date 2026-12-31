@@ -37,6 +37,15 @@ concurrency:
   group: '${{ github.workflow }}-${{ github.job }}-${{ github.head_ref || github.ref_name }}'
   cancel-in-progress: true
 
+env:
+  # librnp ref that the post-quantum cryptography job builds. It is kept in
+  # step with the default pin of the test matrix in prepare.
+  RNP_PQC_REF: v0.19.0-rc.2
+  # Botan 3.14.1 is the recommended version for post-quantum cryptography:
+  # 3.14.0 fixed the ML-DSA private key encoding, 3.13.0 has a secp521r1 defect.
+  BOTAN_VERSION: 3.14.1
+  BOTAN_SHA256: 5b85cba0f014d344eb8e9919aee0a3bdc31e16acb05816410025be9bee1e0930
+
 jobs:
   prepare:
     runs-on: ubuntu-latest
@@ -97,3 +106,103 @@ jobs:
 
     - name: Test
       run: poetry run tox -e ${{ matrix.python.env }}
+
+  # Post-quantum cryptography and the crypto refresh of RFC 9580 need a librnp
+  # build with -DENABLE_PQC=On -DENABLE_CRYPTO_REFRESH=On and Botan 3.10 or
+  # newer. The matrix legs above use the distribution Botan and the feature
+  # defaults; this job pins Botan 3.14.1 from source and enables both options
+  # explicitly.
+  pqc:
+    name: post-quantum cryptography (Botan 3.14.1)
+    runs-on: ubuntu-latest
+    env:
+      LD_LIBRARY_PATH: /usr/local/lib
+    steps:
+    - name: Checkout py-rnp
+      uses: actions/checkout@v7
+
+    - name: Install packages Ubuntu
+      run: sudo apt-get install cmake libjson-c-dev libbz2-dev zlib1g-dev
+
+    - name: Checkout rnp
+      # The checkout path must not be 'rnp': that is py-rnp's own package
+      # directory.
+      uses: actions/checkout@v7
+      with:
+        repository: rnpgp/rnp
+        path: librnp
+        submodules: true
+        ref: ${{ env.RNP_PQC_REF }}
+
+    - name: Record the librnp commit
+      run: |
+        echo "librnp ref: ${{ env.RNP_PQC_REF }}"
+        git -C librnp rev-parse HEAD
+
+    - name: Set the Botan prefix
+      run: echo "BOTAN_PREFIX=$RUNNER_TEMP/botan-${BOTAN_VERSION}" >> "$GITHUB_ENV"
+
+    - name: Cache Botan
+      id: botan-cache
+      uses: actions/cache@v6
+      with:
+        path: ${{ env.BOTAN_PREFIX }}
+        key: botan-${{ env.BOTAN_VERSION }}-${{ hashFiles('librnp/ci/botan3-pqc-modules') }}
+
+    # Botan is built from source with the module list of the librnp commit,
+    # as ci/build_prebuilt.sh of librnp does.
+    - name: Build Botan
+      if: steps.botan-cache.outputs.cache-hit != 'true'
+      run: |
+        curl -sSfL -o "$RUNNER_TEMP/Botan-$BOTAN_VERSION.tar.xz" \
+          "https://botan.randombit.net/releases/Botan-$BOTAN_VERSION.tar.xz"
+        echo "$BOTAN_SHA256  $RUNNER_TEMP/Botan-$BOTAN_VERSION.tar.xz" | sha256sum -c -
+        tar xJf "$RUNNER_TEMP/Botan-$BOTAN_VERSION.tar.xz" -C "$RUNNER_TEMP"
+        modules="$(tr '\n' ',' < librnp/ci/botan3-pqc-modules | sed 's/,$//')"
+        # configure.py writes the Makefile into the current directory.
+        cd "$RUNNER_TEMP/Botan-$BOTAN_VERSION"
+        python3 configure.py \
+          --cc-abi-flags="-O2 -fPIC" \
+          --build-targets=static \
+          --disable-shared-library \
+          --without-documentation \
+          --minimized-build \
+          --enable-modules="$modules" \
+          --prefix="$BOTAN_PREFIX"
+        make -j3
+        make install
+
+    - name: Configure rnp
+      run: |
+        cmake -B librnp/build -DBUILD_TESTING=OFF -DENABLE_DOC=OFF -DBUILD_SHARED_LIBS=ON \
+          -DCRYPTO_BACKEND=botan -DBOTAN_ROOT_DIR="$BOTAN_PREFIX" \
+          -DENABLE_PQC=On -DENABLE_CRYPTO_REFRESH=On librnp
+
+    - name: Build rnp
+      run: cmake --build librnp/build --parallel 3
+
+    - name: Install rnp
+      run: |
+        sudo cmake --install librnp/build
+        sudo ldconfig
+
+    - name: Install poetry
+      run: pipx install poetry
+
+    - uses: actions/setup-python@v7
+      with:
+        python-version: '3.10'
+        cache: 'poetry'
+
+    - name: Install dependencies
+      run: poetry install
+
+    - name: Show the librnp build and its post-quantum algorithms
+      run: |
+        rnpkeys --version
+        poetry run python -c "import rnp; print(rnp.version_string_full()); print(rnp.features('public key algorithm'))"
+
+    - name: Test
+      run: poetry run tox -e py310
+      env:
+        LIBRNP_PATH: /usr/local/lib/librnp.so
