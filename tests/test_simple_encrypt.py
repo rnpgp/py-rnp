@@ -75,6 +75,10 @@ def test_simple_symmetric_encrypt_multiple():
     assert rpgp.decrypt(rnp.Input.from_bytes(encrypted)) == plaintext
 
 
+@pytest.mark.skipif(
+    not rnp.supports("aead algorithm", "GCM"),
+    reason="the crypto backend does not support the GCM AEAD algorithm",
+)
 def test_simple_symmetric_encrypt_gcm():
     rpgp = rnp.Rnp()
     plaintext = b"secret data"
