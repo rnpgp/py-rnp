@@ -536,8 +536,11 @@ class Rnp:
     def security_rule_at(self, index):
         """Return the rule at `index` in the security profile.
 
-        The returned dict has the keys `type` (the feature-type string accepted
-        by add_security_rule), `name`, `level`, `from` and `flags`.
+        The returned dict has the keys `type`, `name`, `level`, `from` and
+        `flags`. `type` is the feature type of the rule: `hash algorithm`,
+        `symmetric algorithm` or `public key algorithm` (the strings accepted
+        by add_security_rule), or `s2k`, `integrity` or `aead` for the
+        read-only rules that newer librnp releases enumerate.
         """
         self._check_security_rule_enumeration()
         try:
