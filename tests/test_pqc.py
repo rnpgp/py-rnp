@@ -107,8 +107,10 @@ requires_v6 = skip_unless(
     "needs a librnp build with the crypto refresh",
 )
 requires_mldsa65_kem768 = skip_unless(
-    supports("ML-DSA-65+ED25519") and supports("ML-KEM-768+X25519"),
-    "needs librnp with post-quantum cryptography",
+    supports("ML-DSA-65+ED25519")
+    and supports("ML-KEM-768+X25519")
+    and supports("ML-KEM-768+ECDH-P384"),
+    "needs librnp 0.19.0 with post-quantum cryptography",
 )
 
 COMPOSITE_PARAMS = [
