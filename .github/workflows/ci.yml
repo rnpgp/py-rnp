@@ -159,7 +159,9 @@ jobs:
         echo "$BOTAN_SHA256  $RUNNER_TEMP/Botan-$BOTAN_VERSION.tar.xz" | sha256sum -c -
         tar xJf "$RUNNER_TEMP/Botan-$BOTAN_VERSION.tar.xz" -C "$RUNNER_TEMP"
         modules="$(tr '\n' ',' < librnp/ci/botan3-pqc-modules | sed 's/,$//')"
-        python3 "$RUNNER_TEMP/Botan-$BOTAN_VERSION/configure.py" \
+        # configure.py writes the Makefile into the current directory.
+        cd "$RUNNER_TEMP/Botan-$BOTAN_VERSION"
+        python3 configure.py \
           --cc-abi-flags="-O2 -fPIC" \
           --build-targets=static \
           --disable-shared-library \
@@ -167,8 +169,8 @@ jobs:
           --minimized-build \
           --enable-modules="$modules" \
           --prefix="$BOTAN_PREFIX"
-        make -C "$RUNNER_TEMP/Botan-$BOTAN_VERSION" -j3
-        make -C "$RUNNER_TEMP/Botan-$BOTAN_VERSION" install
+        make -j3
+        make install
 
     - name: Configure rnp
       run: |
