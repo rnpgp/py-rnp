@@ -21,6 +21,7 @@ the test data of rnpgp/rnp.
 """
 
 import pytest
+
 import rnp
 
 PQC_DATA = "tests/data/keys/pqc/"
@@ -116,7 +117,7 @@ COMPOSITE_PARAMS = [
         subkey,
         marks=skip_unless(
             supports(primary) and supports(subkey),
-            "the crypto backend does not support %s and %s" % (primary, subkey),
+            f"the crypto backend does not support {primary} and {subkey}",
         ),
     )
     for primary, subkey in COMPOSITE_KEYS

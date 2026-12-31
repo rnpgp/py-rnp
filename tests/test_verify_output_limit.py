@@ -1,6 +1,7 @@
 """Decompression limit of verification operations (librnp 0.19.0)."""
 
 import pytest
+
 import rnp
 from rnp.lib import _lib
 

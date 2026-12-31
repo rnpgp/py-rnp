@@ -1,6 +1,7 @@
 """Human-readable entropy encoding of librnp 0.19.0."""
 
 import pytest
+
 import rnp
 from rnp.lib import _lib
 
