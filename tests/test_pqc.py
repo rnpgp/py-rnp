@@ -132,11 +132,15 @@ def generate_v4_key(rpgp, primary, subkey, userid="pqc-test"):
 def generate_v6_key(rpgp, primary, subkey, userid="pqc-v6-test"):
     op = rnp.Generate.start(rpgp, primary)
     op.uid = userid
+    assert not op.v6
     op.v6 = True
+    assert op.v6
     key = op.finish()
 
     op = rnp.Generate.start_subkey(rpgp, key, subkey)
+    assert not op.v6
     op.v6 = True
+    assert op.v6
     op.finish()
     return rpgp.find_key_by_fingerprint(key.fingerprint())
 
