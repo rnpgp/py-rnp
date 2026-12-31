@@ -1,6 +1,8 @@
 """Signed and encrypted backup archives of librnp 0.19.0."""
 
 import pytest
+from helpers import allow_legacy_encryption
+
 import rnp
 from rnp.lib import _lib
 
@@ -21,6 +23,7 @@ def generate(rpgp, userid, usage):
 @requires_backup_archive
 def test_backup_archive_roundtrip():
     rpgp = rnp.Rnp()
+    allow_legacy_encryption(rpgp)
     backup_key = generate(rpgp, "backed-up <bu@example.com>", "sign")
     signing_key = generate(rpgp, "signer <signer@example.com>", "sign")
     encryption_key = generate(rpgp, "encryptor <enc@example.com>", "encrypt")
@@ -31,6 +34,7 @@ def test_backup_archive_roundtrip():
     # The keys of the envelope must be available in the FFI that loads the
     # archive: the secret encryption key and the public signing key.
     other = rnp.Rnp()
+    allow_legacy_encryption(other)
     other.import_keys(rnp.Input.from_bytes(encryption_key.export_secret(armored=False)))
     other.import_keys(rnp.Input.from_bytes(signing_key.export_public(armored=False)))
     decryption_key = other.find_key_by_userid("encryptor <enc@example.com>")
@@ -53,6 +57,7 @@ def test_backup_archive_roundtrip():
 @requires_backup_archive
 def test_backup_archive_explicit_parameters():
     rpgp = rnp.Rnp()
+    allow_legacy_encryption(rpgp)
     backup_key = generate(rpgp, "backed-up <bu@example.com>", "sign")
     signing_key = generate(rpgp, "signer <signer@example.com>", "sign")
     encryption_key = generate(rpgp, "encryptor <enc@example.com>", "encrypt")
@@ -66,6 +71,7 @@ def test_backup_archive_explicit_parameters():
         aead="OCB",
     )
     other = rnp.Rnp()
+    allow_legacy_encryption(other)
     other.import_keys(rnp.Input.from_bytes(encryption_key.export_secret(armored=False)))
     other.import_keys(rnp.Input.from_bytes(signing_key.export_public(armored=False)))
     other.backup_archive_load(
@@ -80,6 +86,7 @@ def test_backup_archive_explicit_parameters():
 @requires_backup_archive
 def test_backup_archive_wrong_signing_key():
     rpgp = rnp.Rnp()
+    allow_legacy_encryption(rpgp)
     backup_key = generate(rpgp, "backed-up <bu@example.com>", "sign")
     signing_key = generate(rpgp, "signer <signer@example.com>", "sign")
     encryption_key = generate(rpgp, "encryptor <enc@example.com>", "encrypt")
@@ -88,6 +95,7 @@ def test_backup_archive_wrong_signing_key():
     archive = rpgp.backup_archive_create([backup_key], signing_key, encryption_key)
 
     other = rnp.Rnp()
+    allow_legacy_encryption(other)
     other.import_keys(rnp.Input.from_bytes(encryption_key.export_secret(armored=False)))
     other.import_keys(rnp.Input.from_bytes(other_signer.export_public(armored=False)))
     with pytest.raises(rnp.RnpException):
@@ -102,6 +110,7 @@ def test_backup_archive_wrong_signing_key():
 @requires_backup_archive
 def test_backup_archive_output_to_file(tmp_path):
     rpgp = rnp.Rnp()
+    allow_legacy_encryption(rpgp)
     backup_key = generate(rpgp, "backed-up <bu@example.com>", "sign")
     signing_key = generate(rpgp, "signer <signer@example.com>", "sign")
     encryption_key = generate(rpgp, "encryptor <enc@example.com>", "encrypt")
