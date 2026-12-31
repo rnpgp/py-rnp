@@ -108,7 +108,7 @@ jobs:
       run: poetry run tox -e ${{ matrix.python.env }}
 
   # Post-quantum cryptography and the crypto refresh of RFC 9580 need a librnp
-  # build with -DENABLE_PQC=On -DENABLE_CRYPTO_REFRESH=On and Botan 3.7 or
+  # build with -DENABLE_PQC=On -DENABLE_CRYPTO_REFRESH=On and Botan 3.10 or
   # newer. The matrix legs above use the distribution Botan and the feature
   # defaults; this job pins Botan 3.14.1 from source and enables both options
   # explicitly.
@@ -144,7 +144,7 @@ jobs:
 
     - name: Cache Botan
       id: botan-cache
-      uses: actions/cache@v4
+      uses: actions/cache@v6
       with:
         path: ${{ env.BOTAN_PREFIX }}
         key: botan-${{ env.BOTAN_VERSION }}-${{ hashFiles('librnp/ci/botan3-pqc-modules') }}
