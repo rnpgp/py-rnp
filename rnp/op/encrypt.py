@@ -145,7 +145,7 @@ class Encrypt:
         if value and not _lib.features.get(feature):
             raise RnpException("Not supported in this version of librnp")
         if value:
-            setter(self._obj)
+            getattr(_lib, setter)(self._obj)
         return value
 
     @property
@@ -162,7 +162,7 @@ class Encrypt:
         self._pkesk_v6 = self._check_switch(
             value,
             "have-rnp-op-encrypt-enable-pkesk-v6",
-            _lib.rnp_op_encrypt_enable_pkesk_v6,
+            "rnp_op_encrypt_enable_pkesk_v6",
         )
 
     @property
@@ -179,7 +179,7 @@ class Encrypt:
         self._skesk_v6 = self._check_switch(
             value,
             "have-rnp-op-encrypt-enable-skesk-v6",
-            _lib.rnp_op_encrypt_enable_skesk_v6,
+            "rnp_op_encrypt_enable_skesk_v6",
         )
 
     @property
@@ -195,7 +195,7 @@ class Encrypt:
         self._prefer_pqc = self._check_switch(
             value,
             "have-rnp-op-encrypt-prefer-pqc-enc-subkey",
-            _lib.rnp_op_encrypt_prefer_pqc_enc_subkey,
+            "rnp_op_encrypt_prefer_pqc_enc_subkey",
         )
 
     def add_recipient(self, recipient):
