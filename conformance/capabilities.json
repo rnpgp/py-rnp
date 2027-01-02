@@ -1,0 +1,16 @@
+{
+  "binding": "py-rnp",
+  "corpus_version": 1,
+  "runner": "tests/test_conformance.py",
+  "features": ["crypto-refresh", "pqc", "aead", "security-rules"],
+  "operations": {
+    "parse_certificate": true,
+    "verify_detached": true,
+    "sign_detached_roundtrip": true,
+    "encrypt_decrypt_roundtrip": true,
+    "decrypt": true,
+    "verify_receipt": true,
+    "policy_override": true
+  },
+  "notes": "Runs against the loaded librnp; feature checks use rnp.supports() and a security-rule probe, and cases needing an unavailable feature skip visibly."
+}
