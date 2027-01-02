@@ -5,6 +5,10 @@ image:https://github.com/rnpgp/py-rnp/actions/workflows/ci.yml/badge.svg["Build 
 This extension provides Python bindings to the
 https://github.com/rnpgp/rnp[librnp OpenPGP library].
 
+== Documentation
+
+See the https://www.rnpgp.org/docs/[RNP documentation hub] for the C API reference, command-line manuals, task tutorials and guides for other bindings.
+
 == Requirements
 
 This extension requires Python 3.10 or newer and
